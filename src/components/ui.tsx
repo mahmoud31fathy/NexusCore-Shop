@@ -74,9 +74,14 @@ export function ProductRow({ product, from }: { product: Product; from?: string 
   );
 }
 
+export function Rating({ value, count = 0 }: { value: number; /** How many customers it comes from. */ count?: number }) {
+  const t = useT();
+  return value > 0 && <span className="rating"><Icon name="star" size={15} weight={0} /><span className="sr">{t("تقييم")} </span>{value.toFixed(1)}{count > 0 && <bdi className="soft">({count})</bdi>}</span>;
+}
+
 export function StoreFacts({ store }: { store: Store }) {
   const t = useT();
-  return <p className="facts"><span><bdi>{t("{0} دقيقة", store.minutes.join("-"))}</bdi></span>{store.rating > 0 && <span><Icon name="star" size={15} weight={0} /><span className="sr">{t("تقييم")} </span>{store.rating}</span>}</p>;
+  return <p className="facts"><span><bdi>{t("{0} دقيقة", store.minutes.join("-"))}</bdi></span><Rating value={store.rating} count={store.ratings} /></p>;
 }
 
 export function Empty({ title, text, href = "/", action, children }: { title: string; text: string; href?: string; action?: string; children?: ReactNode }) {

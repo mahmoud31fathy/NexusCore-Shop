@@ -8,8 +8,15 @@ import { focusFirstError, ProfileFields, readProfile } from "@/components/profil
 import { useT } from "@/components/prefs";
 import { Empty, Money, TopBar } from "@/components/ui";
 import { demo } from "@/lib/catalog";
+import type { IfMissing } from "@/lib/orders";
 import type { Errors } from "@/lib/profile";
-import { newId, placeOrder, priceCart, useApp, useReady } from "@/lib/state";
+import { newId, placeOrder, priceCart, savedOnDelivery, useApp, useReady } from "@/lib/state";
+
+const missing: [IfMissing, string][] = [
+  ["remove", "شيلها، وماتحسبهاش عليا"],
+  ["replace", "هات أقرب بديل بنفس السعر"],
+  ["call", "كلموني (المحل هيشوف رقمي)"],
+];
 
 export default function Checkout() {
   const app = useApp();
@@ -29,12 +36,13 @@ export default function Checkout() {
 
   async function submit(e: React.SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
-    const { profile, errors } = readProfile(new FormData(e.currentTarget));
+    const form = new FormData(e.currentTarget);
+    const { profile, errors } = readProfile(form);
     setErrors(errors);
     if (Object.keys(errors).length) return focusFirstError(e.currentTarget, errors);
     setSending(true);
     setProblem("");
-    const result = await placeOrder(requestId, profile, useWallet, () => setSent(true));
+    const result = await placeOrder(requestId, profile, useWallet, form.get("ifMissing") as IfMissing, () => setSent(true));
     setSending(false);
     if (result.id) return router.replace(`/order/${result.id}`);
     setProblem(result.tooMany ? "محاولات كتير. استنى شوية وجرّب تاني." : result.changed ? "في أسعار أو أصناف اتغيرت. راجع الإجمالي وابعت تاني." : "الطلب ماتبعتش. اتأكد من النت وجرّب تاني.");
@@ -46,13 +54,17 @@ export default function Checkout() {
       <TopBar title={t("العنوان والدفع")} back="/cart" />
       <main className="page">
         <section className="panel"><h2>{t("يوصل لمين وفين؟")}</h2><ProfileFields profile={app.profile} errors={errors} /></section>
+        <fieldset className="panel">
+          <legend><h2>{t("لو في حاجة خلصانة؟")}</h2></legend>
+          {missing.map(([value, label], i) => <label key={value} className="check"><input type="radio" name="ifMissing" value={value} defaultChecked={!i} /><span>{t(label)}</span></label>)}
+        </fieldset>
         <section className="panel">
           <h2>{t("الدفع كاش عند الاستلام")}</h2>
           {demo && app.walletMinor > 0 && (
             <label className="check"><input type="checkbox" checked={useWallet} onChange={(e) => setUseWallet(e.target.checked)} /><span>{t("استخدم رصيد المحفظة")} (<Money minor={app.walletMinor} />)</span></label>
           )}
         </section>
-        <Bill pricing={pricing} wallet={wallet} />
+        <Bill pricing={pricing} wallet={wallet} saved={savedOnDelivery(app.cart, pricing)} />
         {problem && <p className="error" role="alert">{t(problem)}</p>}
       </main>
       <footer className="bar"><button className="btn wide" disabled={sending}><span>{t("هات الباسكت")}</span><Money minor={pricing.totals.total - wallet} /></button></footer>

@@ -6,7 +6,7 @@ import { Art, Icon } from "@/components/art";
 import { Basket, fillFor } from "@/components/basket";
 import { Logo } from "@/components/logo";
 import { PrefsButtons, useT } from "@/components/prefs";
-import { Money } from "@/components/ui";
+import { Money, Rating } from "@/components/ui";
 import { brand } from "@/lib/brand";
 import { categories, combos, featuredProducts, stores } from "@/lib/catalog";
 import { cartCount, deliveryFor, useApp, useOrders } from "@/lib/state";
@@ -80,7 +80,7 @@ export default function Home() {
             <Link key={s.id} className="place" href={`/store/${s.id}`}>
               <span className="photo"><Art name={featuredProducts(s)[0].art} /><Logo id={s.id} /></span>
               <h3>{t(s.name)}</h3>
-              <Rating value={s.rating} />
+              <Rating value={s.rating} count={s.ratings} />
               <p><bdi>{t("{0} دقيقة", s.minutes[1])}</bdi> • {t("توصيل")} <Money minor={deliveryFor([s.featured[0]])} /></p>
               <p>{t(s.kind)}</p>
             </Link>
@@ -89,9 +89,4 @@ export default function Home() {
       </section>
     </main>
   );
-}
-
-function Rating({ value }: { value: number }) {
-  const t = useT();
-  return value > 0 && <span className="rating"><Icon name="star" size={15} weight={0} /><span className="sr">{t("تقييم")} </span>{value.toFixed(1)}</span>;
 }

@@ -9,7 +9,7 @@ import { Bill } from "@/components/bill";
 import { useT } from "@/components/prefs";
 import { Empty, Money, Stepper, TopBar } from "@/components/ui";
 import { demo, productById, storeById } from "@/lib/catalog";
-import { applyPromo, cartLines, priceCart, useApp, useReady } from "@/lib/state";
+import { applyPromo, cartLines, priceCart, savedOnDelivery, useApp, useReady } from "@/lib/state";
 
 export default function Cart() {
   const app = useApp();
@@ -53,7 +53,7 @@ export default function Cart() {
             {wrong && <p className="error" id="promo-error" role="alert">{t("الكود ده مش صحيح.")}</p>}
           </form>
         ))}
-        <Bill pricing={pricing} />
+        <Bill pricing={pricing} saved={savedOnDelivery(app.cart, pricing)} />
       </main>
       <footer className="bar"><Link className="btn wide" href="/checkout"><span>{t("كمّل للعنوان والدفع")}</span><Money minor={pricing.totals.total} /></Link></footer>
     </>

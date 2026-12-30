@@ -24,7 +24,7 @@ export async function visitor(): Promise<Customer | undefined> {
   return account || (guest && isGuest(guest) ? { id: guest } : undefined);
 }
 
-const codes: Record<Failure | AccountFailure, number> = { bad_request: 400, wrong_code: 403, not_found: 404, prices_changed: 409, too_late: 409, taken: 409, need_password: 428, too_many: 429, no_email: 502 };
+const codes: Record<Failure | AccountFailure, number> = { bad_request: 400, wrong_code: 403, not_found: 404, prices_changed: 409, too_late: 409, last_item: 409, taken: 409, need_password: 428, too_many: 429, no_email: 502 };
 export const answer = (result: { error: Failure | AccountFailure } | object, status = 200) =>
   Response.json(result, { status: "error" in result ? codes[result.error as Failure | AccountFailure] : status, headers: { "Cache-Control": "no-store" } });
 

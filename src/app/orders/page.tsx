@@ -1,5 +1,6 @@
 "use client";
 
+import { Again } from "@/components/again";
 import { useT } from "@/components/prefs";
 import { Ticket } from "@/components/ticket";
 import { Empty, TopBar } from "@/components/ui";
@@ -14,7 +15,7 @@ export default function Orders() {
       <main className="page">
         {!orders && failed && <Empty title={t("مش قادرين نجيب طلباتك")} text={t("اتأكد من النت، وهنجرّب تاني لوحدنا.")} />}
         {orders?.length === 0 && <Empty title={t("لسه مطلبتش حاجة")} text={t("أول طلب ليك هيظهر هنا، وتتابع الباسكت لحد الباب.")} />}
-        {orders?.map((o) => <Ticket key={o.id} order={o} />)}
+        {orders?.map((o) => <div key={o.id} className="past"><Ticket order={o} />{o.status !== "active" && <Again order={o} />}</div>)}
       </main>
     </>
   );

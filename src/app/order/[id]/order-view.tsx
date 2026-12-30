@@ -1,11 +1,13 @@
 "use client";
 
 import { type CSSProperties, useState } from "react";
+import { Again } from "@/components/again";
 import { Art, Icon } from "@/components/art";
 import { Basket } from "@/components/basket";
 import { Logo } from "@/components/logo";
 import { Bill } from "@/components/bill";
 import { useT } from "@/components/prefs";
+import { Rate } from "@/components/rate";
 import { Empty, TopBar } from "@/components/ui";
 import { productById } from "@/lib/catalog";
 import type { OrderLine } from "@/lib/orders";
@@ -71,6 +73,7 @@ export function OrderView({ id }: { id: string }) {
         </div>
         {!cancelled && <Basket fill={inside.length / order.pricing.subOrders.length} goods={artsOf(order.lines.filter((l) => inside.includes(l.storeId)))} />}
         </div>
+        {delivered && <Rate order={order} />}
         {!cancelled && order.pricing.trips.map((stops) => <Trip key={stops.join()} stops={stops} shops={order.shops} lines={order.lines} statuses={stops.map((id) => order.stops[id])} home={t(order.profile.address)} />)}
         {!cancelled && !delivered && <div className="code"><div><b>{t("كود الاستلام")}</b><p>{t("قوله للمندوب عند الباب بس")}</p></div><bdi dir="ltr">{order.code}</bdi></div>}
         {order.status === "active" && canCancel(Object.values(order.stops)) && (asking ? (
@@ -79,8 +82,9 @@ export function OrderView({ id }: { id: string }) {
             <div className="pair"><button className="btn danger" onClick={() => cancelOrder(order.id)}>{t("ألغي الطلب")}</button><button className="btn quiet" onClick={() => setAsking(false)}>{t("سيبه")}</button></div>
           </div>
         ) : <button className="btn quiet center" onClick={() => setAsking(true)}>{t("إلغاء الطلب")}</button>)}
-        <section className="panel"><h2>{t("اللي طلبته")}</h2><ul className="items">{order.lines.map((l) => <li key={l.productId}><span>{t(l.name)}</span><bdi>× {l.qty}</bdi></li>)}</ul></section>
+        <section className="panel"><h2>{t("اللي طلبته")}</h2><ul className="items">{order.lines.map((l) => <li key={l.productId}>{l.gone ? <><s>{t(l.name)}</s><span className="soft">{t("خلصت، ومش محسوبة")}</span></> : <><span>{t(l.name)}</span><bdi>× {l.qty}</bdi></>}</li>)}</ul></section>
         <Bill pricing={order.pricing} wallet={order.walletUsed} />
+        {order.status !== "active" && <Again order={order} />}
         {order.demo && !cancelled && !delivered && <p className="note">{t("عرض تجريبي: الباسكت بيتحرك أسرع من الحقيقي.")}</p>}
       </main>
     </>

@@ -81,6 +81,51 @@ test("two identical orders at the same moment make one", async () => {
   const both = await Promise.all([book.place("a", body), book.place("a", body)]);
   assert.equal(placed(both[0]).id, placed(both[1]).id);
 });
+test("customers rate only their own delivered orders, and shops show the real average", async () => {
+  const { db, book } = await setup();
+  const { id, code } = placed(await book.place("a", body));
+  const stars = { storeId: "hoda", stars: 2 };
+  assert.deepEqual(await book.rate("a", id, stars), { error: "bad_request" });
+  for (const storeId of ["hoda", "zawya", "reef"]) await book.update(id, { storeId, status: "delivered", code }, admin);
+  assert.deepEqual(await book.rate("b", id, stars), { error: "not_found" });
+  assert.deepEqual(await book.rate("a", id, { storeId: "nour", stars: 5 }), { error: "not_found" });
+  for (const bad of [0, 6, 1.5, "5", null]) assert.deepEqual(await book.rate("a", id, { storeId: "hoda", stars: bad }), { error: "bad_request" });
+  await book.rate("a", id, { storeId: "hoda", stars: 5 });
+  assert.deepEqual(placed(await book.rate("a", id, stars)).stars, { hoda: 2, zawya: null, reef: null });
+  const shop = async (id: string) => (await readCatalog(db.query)).stores.find((s) => s.id === id)!;
+  assert.deepEqual([(await shop("hoda")).rating, (await shop("hoda")).ratings, (await shop("reef")).ratings], [2, 1, 0]);
+});
+test("a shop takes out only its own missing items, before they leave, and the bill goes down", async () => {
+  const { book } = await setup();
+  const shop = (storeId: string) => ({ role: "shop", storeId, shop: "", name: "" }) as const;
+  const { stores, products } = await readCatalog((await setup()).db.query);
+  const milk = products.find((p) => p.id === "milk")!;
+  const cart = { kofta: 1, box: 1, milk: 2 };
+  const { price, pickupsOf } = await import("./engine.ts");
+  const bill = (c: Record<string, number>) => price(Object.entries(c).map(([id, qty]) => ({ ...products.find((p) => p.id === id)!, qty })), pickupsOf(stores));
+  assert.deepEqual(await book.place("a", { ...body, cart, total: bill(cart).totals.total, ifMissing: "burn" }), { error: "bad_request" });
+  const { id } = placed(await book.place("a", { ...body, cart, total: bill(cart).totals.total, ifMissing: "call" }));
+  assert.equal((await book.queue(shop("hoda")))[0].phone, "01012345678");
+  const gone = { storeId: milk.storeId, gone: "milk" };
+  assert.deepEqual(await book.update(id, gone, shop("reef")), { error: "not_found" });
+  assert.deepEqual(await book.update(id, gone, { role: "rider", name: "" }), { error: "not_found" });
+  assert.deepEqual(await book.update(id, { ...gone, gone: "kofta" }, shop("hoda")), { error: "bad_request" });
+  placed(await book.update(id, gone, shop("hoda")));
+  assert.deepEqual(await book.update(id, gone, shop("hoda")), { error: "bad_request" });
+  assert.deepEqual(await book.update(id, { ...gone, gone: "box" }, shop("hoda")), { error: "last_item" });
+  const [order] = await book.list("a");
+  assert.deepEqual(order.pricing, bill({ kofta: 1, box: 1 }));
+  assert.deepEqual(order.lines.filter((l) => l.gone).map((l) => l.productId), ["milk"]);
+  await book.update(id, { storeId: "hoda", status: "ready" }, admin);
+  assert.deepEqual(await book.update(id, { storeId: "hoda", gone: "box" }, admin), { error: "too_late" });
+});
+test("the shop gets no phone number unless the customer asked for a call", async () => {
+  const { book } = await setup();
+  await book.place("a", body);
+  const [job] = await book.queue({ role: "shop", storeId: "hoda", shop: "", name: "" });
+  assert.equal(job.ifMissing, "remove");
+  assert.ok(!JSON.stringify(job).includes("01012345678"));
+});
 test("the public key can read none of the tables", async () => {
   const { pg } = await setup();
   const tables = (await pg.query<{ relname: string; relrowsecurity: boolean }>("select relname, relrowsecurity from pg_class where relkind = 'r' and relnamespace = 'public'::regnamespace")).rows;

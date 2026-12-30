@@ -62,12 +62,12 @@ export const addSamples = (db: Db) =>
 /** Every shop that has something to sell, or with `all`, hidden and empty ones too. */
 export async function readCatalog(query: Query, all = false): Promise<Catalog> {
   const products: Product[] = (await query('select id, store_id as "storeId", name, about, price_minor as "priceMinor", art, available from products where available or $1 order by position', [all])).rows;
-  const stores = (await query("select * from stores where available or $1 order by position", [all])).rows.flatMap((row): Store[] => {
+  const stores = (await query("select s.*, r.average, r.ratings from stores s left join (select store_id, avg(stars)::float8 as average, count(*)::int as ratings from order_stops where stars is not null group by store_id) r on r.store_id = s.id where s.available or $1 order by s.position", [all])).rows.flatMap((row): Store[] => {
     const own = products.filter((p) => p.storeId === row.id).map((p) => p.id);
     if (!own.length && !all) return [];
     const featured = (row.featured as string[]).filter((id) => own.includes(id));
     return [{
-      id: row.id, name: row.name, kind: row.kind, categoryId: row.category_id, minutes: [row.min_minutes, row.max_minutes], rating: row.rating, hot: row.hot,
+      id: row.id, name: row.name, kind: row.kind, categoryId: row.category_id, minutes: [row.min_minutes, row.max_minutes], rating: row.average ?? row.rating, ratings: row.ratings ?? 0, hot: row.hot,
       location: { lat: row.lat, lng: row.lng }, featured: featured.length || all ? featured : own.slice(0, 3), featuredBy: row.featured_by, available: row.available,
     }];
   });

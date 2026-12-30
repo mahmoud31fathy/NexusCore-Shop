@@ -8,8 +8,10 @@ export type Store = {
   kind: string;
   categoryId: string;
   minutes: [number, number];
-  /** 0 until customers have rated it. */
+  /** The average of its customers' ratings, or while there are none, the sample value (0 for a new shop). */
   rating: number;
+  /** How many customers rated it. */
+  ratings?: number;
   hot: boolean;
   location: { lat: number; lng: number };
   /** The few items shown before entering the shop, and who picked them. */

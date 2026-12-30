@@ -40,6 +40,18 @@ export function allocate(amount: number, weights: number[]) {
   return parts;
 }
 
+/** The bill after a shop ran out of items worth `amount`. Delivery stays: the rider still goes there. */
+export function withoutItems(pricing: Pricing, storeId: string, amount: number): Pricing {
+  const subOrders = pricing.subOrders.map((s) => {
+    if (s.storeId !== storeId) return s;
+    const items = s.items - amount;
+    const service = Math.round((items * rules.serviceBp) / 10000);
+    return { ...s, items, service, total: items + s.delivery + service - s.discount };
+  });
+  const sum = (key: "items" | "service" | "total") => subOrders.reduce((a, s) => a + s[key], 0);
+  return { ...pricing, subOrders, totals: { ...pricing.totals, items: sum("items"), service: sum("service"), total: sum("total") } };
+}
+
 /** Cold orders first by readiness, hot food last. */
 export const orderPickups = (stops: Pickup[]) =>
   [...stops].sort((a, b) => Number(a.hot) - Number(b.hot) || a.readyMinutes - b.readyMinutes || a.id.localeCompare(b.id));

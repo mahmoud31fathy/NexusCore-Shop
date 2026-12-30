@@ -3,7 +3,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { demo, productById, stores } from "./catalog";
 import { isPromo, MAX_QTY, pickupsOf, price, type Pricing } from "./engine";
-import type { OrderLine, ServerOrder } from "./orders";
+import type { IfMissing, OrderLine, ServerOrder } from "./orders";
 import type { Profile } from "./profile";
 
 export { MAX_QTY };
@@ -102,12 +102,20 @@ export function priceCart(app: Pick<State, "cart" | "promo">) {
 /** What delivery costs when these products are ordered together. */
 export const deliveryFor = (ids: string[]) => priceCart({ cart: Object.fromEntries(ids.map((id) => [id, 1])), promo: "" })!.totals.delivery;
 
+/** How much less delivery costs than ordering from each shop alone. */
+export function savedOnDelivery(cart: State["cart"], pricing: Pricing) {
+  const lines = cartLines(cart);
+  return pricing.subOrders.reduce((sum, s) => sum + deliveryFor([lines.find((l) => l.storeId === s.storeId)!.productId]), 0) - pricing.totals.delivery;
+}
+
 export function setQty(id: string, qty: number) {
   const cart = { ...get().cart };
   if (qty > 0) cart[id] = Math.min(MAX_QTY, qty);
   else delete cart[id];
   set({ cart });
 }
+/** Puts what is still sold of an old order in the basket, at today's prices, next to what is already there. */
+export const orderAgain = (order: Order) => set({ cart: { ...get().cart, ...Object.fromEntries(order.lines.filter((l) => productById(l.productId)).map((l) => [l.productId, l.qty])) } });
 export function applyPromo(code: string) {
   const ok = isPromo(code);
   set({ promo: ok ? code.trim() : "" });
@@ -168,7 +176,7 @@ export function useOrders() {
 }
 
 /** `accepted` runs just before the basket is emptied. */
-export async function placeOrder(requestId: string, profile: Profile, useWallet: boolean, accepted: () => void): Promise<{ id?: string; changed?: boolean; tooMany?: boolean }> {
+export async function placeOrder(requestId: string, profile: Profile, useWallet: boolean, ifMissing: IfMissing, accepted: () => void): Promise<{ id?: string; changed?: boolean; tooMany?: boolean }> {
   const { cart, promo } = get();
   const full = priceCart({ cart, promo: "" });
   const shown = priceCart({ cart, promo });
@@ -177,7 +185,7 @@ export async function placeOrder(requestId: string, profile: Profile, useWallet:
   let order: ServerOrder | undefined;
   try {
     const known = Object.fromEntries(cartLines(cart).map((l) => [l.productId, l.qty]));
-    response = await fetch("/api/orders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ requestId, cart: known, profile, total: full.totals.total }) });
+    response = await fetch("/api/orders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ requestId, cart: known, profile, ifMissing, total: full.totals.total }) });
     order = ((await response.json()) as { order?: ServerOrder }).order;
   } catch {
     return {};
@@ -203,6 +211,13 @@ export async function cancelOrder(id: string) {
   await fetch(`/api/orders/${id}`, { method: "DELETE" }).catch(() => {});
   // Accepted or too late, the server's answer is what the page shows.
   await refreshOrders();
+}
+
+/** False when the rating was not saved. */
+export async function rateStore(id: string, storeId: string, stars: number) {
+  const response = await fetch(`/api/orders/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ storeId, stars }) }).catch(() => null);
+  if (response?.ok) await refreshOrders();
+  return !!response?.ok;
 }
 
 export function convertPoints() {

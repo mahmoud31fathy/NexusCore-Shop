@@ -7,7 +7,7 @@ import { Logo } from "@/components/logo";
 import { offline } from "@/components/auth";
 import { Money } from "@/components/ui";
 import { stores } from "@/lib/catalog";
-import type { Job } from "@/lib/orders";
+import type { IfMissing, Job } from "@/lib/orders";
 import { toDigits } from "@/lib/profile";
 import type { Worker } from "@/lib/team";
 import { stopStatuses, type StopStatus } from "@/lib/tracking";
@@ -26,7 +26,8 @@ const lanes = [
   { status: "ready", title: "جاهزة للاستلام" },
   { status: "picked_up", title: "في الطريق للعميل" },
 ] as const;
-const problems: Record<string, string> = { wrong_code: "الكود مش صحيح. اسأل العميل عنه تاني.", too_late: "حالة الطلب اتغيرت. راجعها قبل ما تكمّل.", too_many: "محاولات كتير. استنى شوية وجرّب تاني.", not_found: "الطلب ده مبقاش متاح ليك." };
+const missing: Record<IfMissing, string> = { remove: "لو صنف خلص: شيله من الطلب.", replace: "لو صنف خلص: حط أقرب بديل بنفس السعر.", call: "لو صنف خلص: كلّم العميل." };
+const problems: Record<string, string> = { wrong_code: "الكود مش صحيح. اسأل العميل عنه تاني.", too_late: "حالة الطلب اتغيرت. راجعها قبل ما تكمّل.", too_many: "محاولات كتير. استنى شوية وجرّب تاني.", not_found: "الطلب ده مبقاش متاح ليك.", last_item: "ده آخر صنف للمحل في الطلب. لو خلص، الإدارة تلغي الطلب." };
 
 /** One shop sees its own part of each order. Riders see whole orders, with the customer and the cash. Admins can look at both. */
 export function StaffOrders({ worker }: { worker: Worker }) {
@@ -99,7 +100,7 @@ function JobCard({ job, shop, rider, now, refresh }: { job: Job; shop: string; r
   const [problem, setProblem] = useState("");
 
   /** Sends the changes one after the other and stops at the first the server refuses. */
-  async function send(...changes: { storeId?: string; status: string; code?: string }[]) {
+  async function send(...changes: { storeId?: string; status?: string; gone?: string; code?: string }[]) {
     setBusy(true);
     setProblem("");
     for (const change of changes) {
@@ -130,10 +131,17 @@ function JobCard({ job, shop, rider, now, refresh }: { job: Job; shop: string; r
               const status = job.stops[id];
               // Shops prepare, riders collect.
               const step = (shop && status === "ready") || (rider && status !== "ready") ? undefined : next[status];
+              const packing = !rider && (status === "placed" || status === "preparing");
               return (
                 <div key={id} className="part">
                   <div className="part-head"><Logo id={id} /><b className="grow">{t(job.shops[id])}</b><span className={`pill ${status}`}>{t(words[status])}</span></div>
-                  <ul>{job.lines.filter((l) => l.storeId === id).map((l) => <li key={l.productId}><bdi>{l.qty} ×</bdi> {t(l.name)}</li>)}</ul>
+                  <ul>{job.lines.filter((l) => l.storeId === id).map((l) => (
+                    <li key={l.productId}>
+                      {l.gone ? <><s><bdi>{l.qty} ×</bdi> {t(l.name)}</s> <span className="soft">{t("خلص")}</span></> : <><bdi>{l.qty} ×</bdi> {t(l.name)}</>}
+                      {packing && !l.gone && <button className="link" disabled={busy} aria-label={t("{0} خلص", t(l.name))} onClick={() => confirm(t("تشيل «{0}» من الطلب؟ المبلغ هيقل ومش هترجع.", t(l.name))) && send({ storeId: id, gone: l.productId })}>{t("خلص")}</button>}
+                    </li>
+                  ))}</ul>
+                  {packing && <p className="soft">{t(missing[job.ifMissing])} {job.phone && <a href={`tel:${job.phone}`}><bdi dir="ltr">{job.phone}</bdi></a>}</p>}
                   {step && <button className={status === "placed" || shop || rider ? "btn" : "btn quiet"} disabled={busy} onClick={() => send({ storeId: id, status: step.status })}>{t(step.label)}</button>}
                 </div>
               );

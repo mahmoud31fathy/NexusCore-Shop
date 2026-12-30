@@ -1,11 +1,14 @@
 import { randomInt } from "node:crypto";
 import { type Db, readCatalog } from "./db.ts";
-import { MAX_QTY, pickupsOf, price, type Pricing } from "./engine.ts";
+import { MAX_QTY, pickupsOf, price, withoutItems, type Pricing } from "./engine.ts";
 import { checkProfile, type Profile } from "./profile.ts";
 import type { Worker } from "./team.ts";
 import { canCancel, demoSeconds, demoStatus, stopStatuses, type StopStatus } from "./tracking.ts";
 
-export type OrderLine = { productId: string; storeId: string; name: string; priceMinor: number; qty: number };
+export type OrderLine = { productId: string; storeId: string; name: string; priceMinor: number; qty: number; /** The shop ran out of it, so it is not charged. */ gone?: boolean };
+export const missingChoices = ["remove", "replace", "call"] as const;
+/** What the customer wants when a shop runs out of something. */
+export type IfMissing = (typeof missingChoices)[number];
 export type OrderStatus = "active" | "delivered" | "cancelled";
 /** An order as the API sends it. */
 export type ServerOrder = {
@@ -19,18 +22,22 @@ export type ServerOrder = {
   stops: Record<string, StopStatus>;
   /** Shop names, also of shops hidden since. */
   shops: Record<string, string>;
+  /** The customer's rating of each shop, 1 to 5, null until given. */
+  stars: Record<string, number | null>;
+  ifMissing: IfMissing;
   /** Minutes until it arrives. */
   minutes: number;
   code: string;
   demo: boolean;
 };
 /** What people who work on orders get. The delivery code stays out: the customer says it at the door. */
-export type Job = Omit<ServerOrder, "code" | "profile" | "pricing"> & Partial<Pick<ServerOrder, "profile" | "pricing">> & { code?: undefined };
-export type Failure = "bad_request" | "prices_changed" | "not_found" | "too_late" | "wrong_code";
+export type Job = Omit<ServerOrder, "code" | "profile" | "pricing" | "stars"> & Partial<Pick<ServerOrder, "profile" | "pricing">> & { code?: undefined; /** For a shop, only when the customer asked to be called. */ phone?: string };
+export type Failure = "bad_request" | "prices_changed" | "not_found" | "too_late" | "wrong_code" | "last_item";
 type Result = { order: ServerOrder } | { error: Failure };
 type Row = {
   id: number; customer: string; placed_at: Date; status: OrderStatus; name: string; phone: string; address: string; code: string; pricing: Pricing;
   stops: Record<string, StopStatus>; shops: Record<string, string>; lines: OrderLine[]; longest: number;
+  stars: Record<string, number | null>; if_missing: IfMissing;
 };
 type Query = Db["query"];
 
@@ -39,17 +46,18 @@ const isObject = (value: unknown): value is Record<string, unknown> => typeof va
 /** An order with its shops and products in one trip to the database. */
 const select = `select o.*,
   (select json_object_agg(store_id, status) from order_stops where order_id = o.id) as stops,
+  (select json_object_agg(store_id, stars) from order_stops where order_id = o.id) as stars,
   (select json_object_agg(s.id, s.name) from order_stops t join stores s on s.id = t.store_id where t.order_id = o.id) as shops,
-  (select json_agg(json_build_object('productId', product_id, 'storeId', store_id, 'name', name, 'priceMinor', price_minor, 'qty', qty) order by position) from order_lines where order_id = o.id) as lines,
+  (select json_agg(json_build_object('productId', product_id, 'storeId', store_id, 'name', name, 'priceMinor', price_minor, 'qty', qty, 'gone', gone) order by position) from order_lines where order_id = o.id) as lines,
   (select max(s.max_minutes) from order_stops t join stores s on s.id = t.store_id where t.order_id = o.id) as longest
   from orders o`;
 
-/** The part of an order this person needs. Shops get neither the customer nor the other shops. */
+/** The part of an order this person needs. Shops get neither the customer nor the other shops, but may call a customer who asked for it. */
 function seenBy(worker: Worker, order: ServerOrder): Job {
   if (worker.role !== "shop") return { ...order, code: undefined };
-  const { id, placedAt, status, minutes, demo, lines, stops, shops } = order;
+  const { id, placedAt, status, minutes, demo, lines, stops, shops, ifMissing } = order;
   const own = worker.storeId;
-  return { id, placedAt, status, minutes, demo, lines: lines.filter((l) => l.storeId === own), stops: { [own]: stops[own] }, shops: { [own]: shops[own] } };
+  return { id, placedAt, status, minutes, demo, ifMissing, ...(ifMissing === "call" && { phone: order.profile.phone }), lines: lines.filter((l) => l.storeId === own), stops: { [own]: stops[own] }, shops: { [own]: shops[own] } };
 }
 
 /** `customer` is an account, or the browser that placed the order without one. `demo` lets orders move by themselves. */
@@ -77,7 +85,7 @@ export function orderBook(db: Db, demo: boolean, clock = Date.now) {
     const placedAt = row.placed_at.getTime();
     const elapsed = Math.max(0, clock() - placedAt) / 1000;
     return {
-      id: String(row.id), placedAt, status: row.status, pricing: row.pricing, code: row.code, demo, stops: row.stops, shops: row.shops, lines: row.lines,
+      id: String(row.id), placedAt, status: row.status, pricing: row.pricing, code: row.code, demo, stops: row.stops, shops: row.shops, lines: row.lines, stars: row.stars, ifMissing: row.if_missing,
       profile: { name: row.name, phone: row.phone, address: row.address },
       minutes: Math.max(1, Math.ceil(demo ? (1 - elapsed / demoSeconds(row.pricing.trips)) * row.longest : row.longest - elapsed / 60)),
     };
@@ -97,6 +105,9 @@ export function orderBook(db: Db, demo: boolean, clock = Date.now) {
       const cart = Object.entries(body.cart);
       if (Object.keys(errors).length || !cart.length || cart.length > 100 || cart.some(([, qty]) => !Number.isInteger(qty) || Number(qty) < 1 || Number(qty) > MAX_QTY)) return { error: "bad_request" };
       const { requestId, total } = body;
+      // Pages opened before this choice existed do not send it.
+      const ifMissing = missingChoices.find((c) => c === (body.ifMissing ?? "remove"));
+      if (!ifMissing) return { error: "bad_request" };
       return db.transaction(async (query) => {
         // The same request sent again, after a lost connection, gets the order it already made.
         const before = async () => (await query("select id from orders where customer = $1 and request_id = $2", [customer, requestId])).rows[0]?.id;
@@ -112,8 +123,8 @@ export function orderBook(db: Db, demo: boolean, clock = Date.now) {
         if (pricing.totals.total !== total) return { error: "prices_changed" as const };
         const id = (
           await query(
-            "insert into orders (customer, request_id, placed_at, name, phone, address, code, pricing) values ($1,$2,$3,$4,$5,$6,$7,$8) on conflict (customer, request_id) do nothing returning id",
-            [customer, requestId, new Date(clock()), profile.name, profile.phone, profile.address, String(randomInt(10000)).padStart(4, "0"), JSON.stringify(pricing)],
+            "insert into orders (customer, request_id, placed_at, name, phone, address, code, pricing, if_missing) values ($1,$2,$3,$4,$5,$6,$7,$8,$9) on conflict (customer, request_id) do nothing returning id",
+            [customer, requestId, new Date(clock()), profile.name, profile.phone, profile.address, String(randomInt(10000)).padStart(4, "0"), JSON.stringify(pricing), ifMissing],
           )
         ).rows[0]?.id;
         // Its twin was stored while this one was being priced.
@@ -146,31 +157,57 @@ export function orderBook(db: Db, demo: boolean, clock = Date.now) {
       });
     },
 
+    /** The customer rates one shop of an order that arrived. Rating again replaces the first. */
+    async rate(customer: string, id: string, body: unknown): Promise<Result> {
+      if (!isObject(body) || typeof body.storeId !== "string" || !Number.isInteger(body.stars) || Number(body.stars) < 1 || Number(body.stars) > 5) return { error: "bad_request" };
+      const { storeId, stars } = body;
+      return db.transaction(async (query) => {
+        const order = await find(query, id);
+        if (!order || order.customer !== customer || !Object.hasOwn(order.stops, storeId)) return { error: "not_found" as const };
+        if (order.status !== "delivered") return { error: "bad_request" as const };
+        await query("update order_stops set stars = $3 where order_id = $1 and store_id = $2", [order.id, storeId, stars]);
+        return reread(query, order.id);
+      });
+    },
+
     /** What this person has to work on. A shop is done with an order once the rider has it. */
     queue: async (worker: Worker): Promise<Job[]> =>
       ((await db.query(`${select} where o.status = 'active' order by o.id`)).rows as Row[])
         .filter((row) => worker.role !== "shop" || ["placed", "preparing", "ready"].includes(row.stops[worker.storeId]))
         .map((row) => seenBy(worker, view(row))),
 
-    /** Reports progress on one shop's part, only ever forward, or cancels the whole order. */
+    /** Reports progress on one shop's part, only ever forward, takes out an item the shop ran out of (`gone`), or cancels the whole order. */
     async update(id: string, body: unknown, worker: Worker): Promise<{ order: Job } | { error: Failure }> {
       if (!isObject(body)) return { error: "bad_request" };
-      const may = { shop: ["preparing", "ready"], rider: ["picked_up", "delivered", "cancelled"], admin: null }[worker.role];
-      if ((may && !may.includes(String(body.status))) || (worker.role === "shop" && body.storeId !== worker.storeId)) return { error: "not_found" };
+      const may = { shop: ["preparing", "ready", "gone"], rider: ["picked_up", "delivered", "cancelled"], admin: null }[worker.role];
+      if ((may && !may.includes(body.gone !== undefined ? "gone" : String(body.status))) || (worker.role === "shop" && body.storeId !== worker.storeId)) return { error: "not_found" };
       const result = await db.transaction<Result>(async (query) => {
         const order = await find(query, id);
         if (!order || (worker.role === "shop" && !Object.hasOwn(order.stops, worker.storeId))) return { error: "not_found" as const };
         if (order.status !== "active") return { error: "too_late" as const };
-        if (body.status === "cancelled") {
+        if (body.gone === undefined && body.status === "cancelled") {
           await close(query, order.id, "cancelled");
           return reread(query, order.id);
         }
+        const { storeId } = body;
+        if (typeof storeId !== "string" || !Object.hasOwn(order.stops, storeId)) return { error: "bad_request" as const };
+        if (body.gone !== undefined) {
+          const left = order.lines.filter((l) => l.storeId === storeId && !l.gone);
+          const line = left.find((l) => l.productId === body.gone);
+          if (!line) return { error: "bad_request" as const };
+          if (!["placed", "preparing"].includes(order.stops[storeId])) return { error: "too_late" as const };
+          // shortcut: a shop left with nothing would still cost its delivery, so the order is cancelled by hand. Drop the shop from the trip when this happens often.
+          if (left.length === 1) return { error: "last_item" as const };
+          await query("update order_lines set gone = true where order_id = $1 and product_id = $2", [order.id, line.productId]);
+          await query("update orders set pricing = $2 where id = $1", [order.id, JSON.stringify(withoutItems(order.pricing, storeId, line.priceMinor * line.qty))]);
+          return reread(query, order.id);
+        }
         const status = stopStatuses.find((s) => s === body.status);
-        if (!status || typeof body.storeId !== "string" || !Object.hasOwn(order.stops, body.storeId)) return { error: "bad_request" as const };
-        if (stopStatuses.indexOf(status) <= stopStatuses.indexOf(order.stops[body.storeId])) return { error: "too_late" as const };
+        if (!status) return { error: "bad_request" as const };
+        if (stopStatuses.indexOf(status) <= stopStatuses.indexOf(order.stops[storeId])) return { error: "too_late" as const };
         if (status === "delivered" && body.code !== order.code) return { error: "wrong_code" as const };
-        await setStops(query, order.id, { [body.storeId]: status });
-        if (Object.values({ ...order.stops, [body.storeId]: status }).every((s) => s === "delivered")) await close(query, order.id, "delivered");
+        await setStops(query, order.id, { [storeId]: status });
+        if (Object.values({ ...order.stops, [storeId]: status }).every((s) => s === "delivered")) await close(query, order.id, "delivered");
         return reread(query, order.id);
       });
       return "order" in result ? { order: seenBy(worker, result.order) } : result;
