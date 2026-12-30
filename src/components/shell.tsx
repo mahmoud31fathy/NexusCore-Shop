@@ -37,7 +37,7 @@ export function Nav() {
           </Link>
         ))}
       </nav>
-      <PrefsButtons theme={path === "/"} />
+      <PrefsButtons />
     </div>
   );
 }

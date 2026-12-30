@@ -156,8 +156,6 @@ const icons = {
   sliders: <><path d="M4 7h9M19 7h1M4 17h1M11 17h9" /><circle cx="16" cy="7" r="2.500" /><circle cx="8" cy="17" r="2.500" /></>,
   tag: <><path d="M4 4h8l8.500 8.500-8 8L4 12z" /><circle cx="8.500" cy="8.500" r="1.200" /></>,
   bag: <><path d="M4 9h16l-2 11H6z" /><path d="M8 9l3-5h2l3 5" /></>,
-  moon: <path d="M20 14.500A8 8 0 1 1 9.500 4a6.500 6.500 0 0 0 10.500 10.500z" />,
-  sun: <><circle cx="12" cy="12" r="4" /><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600l1.400 1.400M17 17l1.400 1.400M5.600 18.400L7 17M17 7l1.400-1.400" /></>,
   globe: <><circle cx="12" cy="12" r="8.500" /><path d="M3.500 12h17M12 3.500c5 5 5 12 0 17M12 3.500c-5 5-5 12 0 17" /></>,
   forward: <path d="M15 5l-7 7 7 7" />,
   back: <path d="M9 5l7 7-7 7" />,

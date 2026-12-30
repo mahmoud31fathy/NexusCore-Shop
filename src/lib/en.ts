@@ -9,12 +9,12 @@ export const en: Record<string, string> = {
   "الرئيسية": "Home", "عروض": "Offers", "السلة المجمعة": "Basket", "استكشف": "Explore", "حسابي": "Account", "التنقل": "Main menu",
   "رجوع": "Back", "ضيف {0}": "Add {0}", "كمية {0}": "Quantity of {0}", "زوّد": "Add one", "قلّل": "Remove one", "ج.م": "EGP", "{0} دقيقة": "{0} min", "تقييم": "Rating",
   "روح للرئيسية": "Go to home", "الباسكت": "Basket", "الباسكت، {0}": "Basket, {0}", "{0} صنف": "{0} items",
-  "الوضع الغامق": "Dark theme", "المظهر واللغة": "Theme and language", "اللغة": "Language",
+  "اللغة": "Language",
   "الصفحة دي مش موجودة": "This page does not exist", "ممكن يكون الرابط قديم أو فيه غلطة.": "The link may be old or have a mistake.",
 
   // Home
   "طلباتي": "My orders", "طلباتي، الباسكت في السكة": "My orders, a basket is on the way", "التوصيل إلى {0}": "Deliver to {0}", "فلترة المتاجر": "Filter shops",
-  "ابحث عن مطاعم، سوبرماركت، صيدلية..": "Search food, groceries, pharmacy..", "الأقسام": "Sections", "سلة مجمعة من كذا تاجر": "One basket, many shops",
+  "ابحث عن مطاعم، سوبرماركت، صيدلية..": "Search food, groceries, pharmacy..", "الأقسام": "Sections",
   "توصيل واحد • حساب واحد • وفّر في التوصيل": "One delivery • One bill • Pay less", "خصم يصل لـ 40 جنيه للتوصيل المجمع": "Save up to 40 EGP on delivery", "جرّب السلة المجمعة": "Try one basket",
   "عروض السلة الثنائية (كومبو)": "Two-shop combos", "توصيلة واحدة": "One delivery", "توصيل": "Delivery", "المتاجر المفضلة في مدينتي والشروق": "Favourite shops in Madinaty and Shorouk",
   "الأعلى تقييمًا": "Top rated", "سريع": "Fast", "سلة مجمعة": "Combos", "مدينتي، مجموعة 12، فيلا 14": "Madinaty, Group 12, Villa 14",

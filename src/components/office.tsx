@@ -22,7 +22,7 @@ export function Office({ title, signedIn, admin, children }: { title: string; si
           <img src="/icon.svg" alt={brand.name} width="32" height="32" />
           <b translate="no">{brand.name}</b>
           <h1>{title}</h1>
-          <PrefsButtons theme={path === "/staff"} />
+          <PrefsButtons />
           {signedIn && <button className="out" onClick={async () => { await fetch("/api/login", { method: "DELETE" }).catch(() => null); router.refresh(); }}>{t("خروج")}</button>}
         </div>
         {admin && <nav aria-label={t("الإدارة")}>{pages.map(([href, label]) => <Link key={href} href={href} aria-current={path === href ? "page" : undefined}>{t(label)}</Link>)}</nav>}

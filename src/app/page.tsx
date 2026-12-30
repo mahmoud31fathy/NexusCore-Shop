@@ -26,21 +26,20 @@ export default function Home() {
   const active = orders?.some((o) => o.status === "active");
   return (
     <main className="home">
-      <header className="home-top">
-        <PrefsButtons theme />
-        <Link className="round" href="/orders" aria-label={t(active ? "طلباتي، الباسكت في السكة" : "طلباتي")}><Icon name="bell" />{active && <i className="dot" />}</Link>
-        <Link className="address" href="/account" aria-label={t("التوصيل إلى {0}", t(profile.address))}><b>{t(profile.address)}</b><Icon name="pin" /></Link>
-      </header>
-      <div className="home-search">
-        <a className="round" href="#shops" aria-label={t("فلترة المتاجر")}><Icon name="sliders" size={20} /></a>
-        <Link className="searchbox" href="/search"><span>{t("ابحث عن مطاعم، سوبرماركت، صيدلية..")}</span><Icon name="search" size={20} /></Link>
-      </div>
-      <nav className="chips" aria-label={t("الأقسام")}>
-        {categories.map((c) => <Link key={c.id} href={`/category/${c.id}`}><Art name={c.art} />{t(c.name)}</Link>)}
-      </nav>
-
-      <section>
-        <h2>{t("سلة مجمعة من كذا تاجر")}</h2>
+      <div className="hero">
+        <header className="home-top">
+          <Link className="round avatar" href="/account" aria-label={t("حسابي")}><Icon name="user" /></Link>
+          <PrefsButtons />
+          <Link className="round" href="/orders" aria-label={t(active ? "طلباتي، الباسكت في السكة" : "طلباتي")}><Icon name="bell" />{active && <i className="dot" />}</Link>
+          <Link className="address" href="/account" aria-label={t("التوصيل إلى {0}", t(profile.address))}><b>{t(profile.address)}</b><Icon name="pin" /></Link>
+        </header>
+        <div className="home-search">
+          <a className="round" href="#shops" aria-label={t("فلترة المتاجر")}><Icon name="sliders" size={20} /></a>
+          <Link className="searchbox" href="/search"><span>{t("ابحث عن مطاعم، سوبرماركت، صيدلية..")}</span><Icon name="search" size={20} /></Link>
+        </div>
+        <nav className="chips" aria-label={t("الأقسام")}>
+          {categories.map((c) => <Link key={c.id} href={`/category/${c.id}`}><Art name={c.art} />{t(c.name)}</Link>)}
+        </nav>
         <Link className="banner" href="/offers">
           <span className="banner-art" aria-hidden="true">
             <i><Art name="kofta" /></i><i><Art name="box" /></i><i><Art name="latte" /></i>
@@ -54,7 +53,7 @@ export default function Home() {
             <span className="cta">{t("جرّب السلة المجمعة")}<Icon name="forward" size={16} weight={2.6} /></span>
           </div>
         </Link>
-      </section>
+      </div>
 
       <section>
         <h2>{t("عروض السلة الثنائية (كومبو)")}</h2>

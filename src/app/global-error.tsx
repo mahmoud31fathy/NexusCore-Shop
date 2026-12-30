@@ -6,7 +6,7 @@ import { brand } from "@/lib/brand";
 export default function GlobalError({ retry }: { retry: () => void }) {
   return (
     <html lang="ar" dir="rtl">
-      <body style={{ margin: 0, minHeight: "100dvh", display: "grid", placeContent: "center", gap: 16, padding: 24, boxSizing: "border-box", textAlign: "center", fontFamily: "system-ui, sans-serif", colorScheme: "light dark" }}>
+      <body style={{ margin: 0, minHeight: "100dvh", display: "grid", placeContent: "center", gap: 16, padding: 24, boxSizing: "border-box", textAlign: "center", fontFamily: "system-ui, sans-serif", colorScheme: "light" }}>
         <title>{brand.name}</title>
         <img src="/icon.svg" alt={brand.name} width="72" height="72" style={{ margin: "0 auto" }} />
         <h1 style={{ margin: 0, fontSize: 24 }}>في مشكلة عندنا دلوقتي</h1>

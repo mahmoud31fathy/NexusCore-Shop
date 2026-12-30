@@ -6,7 +6,6 @@ import { PrefsProvider } from "@/components/prefs";
 import { Nav, TripBar } from "@/components/shell";
 import { brand } from "@/lib/brand";
 import { loadCatalog } from "@/lib/db";
-import type { Theme } from "@/lib/i18n";
 import { getPrefs, getT } from "@/lib/prefs-server";
 import "./globals.css";
 
@@ -15,16 +14,15 @@ const font = IBM_Plex_Sans_Arabic({ subsets: ["arabic"], weight: ["400", "500", 
 const digits = Inter({ subsets: ["latin"], variable: "--digits", adjustFontFallback: false });
 
 export const generateMetadata = async (): Promise<Metadata> => ({ title: { default: brand.name, template: `%s · ${brand.name}` }, description: (await getT())(brand.description) });
-export const generateViewport = async (): Promise<Viewport> => ({ themeColor: colorsFor((await getPrefs()).theme).bg, viewportFit: "cover" });
+export const viewport: Viewport = { themeColor: brand.colors.brand, viewportFit: "cover" };
 
-const colorsFor = (theme: Theme) => ({ ...brand.colors, ...(theme === "dark" && brand.dark) });
-const cssColors = (theme: Theme) => Object.fromEntries(Object.entries(colorsFor(theme)).map(([name, value]) => [`--${name}`, value])) as CSSProperties;
+const cssColors = Object.fromEntries(Object.entries(brand.colors).map(([name, value]) => [`--${name}`, value])) as CSSProperties;
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const prefs = await getPrefs();
   const catalog = await loadCatalog();
   return (
-    <html lang={prefs.lang} dir={prefs.lang === "ar" ? "rtl" : "ltr"} data-theme={prefs.theme} className={`${font.variable} ${digits.variable}`} style={cssColors(prefs.theme)}>
+    <html lang={prefs.lang} dir={prefs.lang === "ar" ? "rtl" : "ltr"} className={`${font.variable} ${digits.variable}`} style={cssColors}>
       <body>
         <PrefsProvider value={prefs}><CatalogProvider catalog={catalog}><div className="app">
           <Nav />

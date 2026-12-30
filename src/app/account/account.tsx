@@ -46,11 +46,11 @@ export function Account({ email, saved, canSignIn }: { email?: string; saved?: P
     setEditing(false);
     setDone(true);
   }
-  if (!ready) return <main className="page"><h1>{t("حسابي")}</h1></main>;
+  if (!ready) return <main className="page"><header className="head"><h1>{t("حسابي")}</h1></header></main>;
   const { name, phone, address } = profile;
   return (
     <main className="page">
-      <header className="intro">
+      <header className="head intro">
         <span className="round avatar face" aria-hidden="true">{name ? [...name][0].toUpperCase() : <Icon name="user" />}</span>
         <div className="grow"><h1>{name || t("حسابي")}</h1><p className="soft">{email ? <bdi>{email}</bdi> : t("من غير حساب")}</p></div>
       </header>
@@ -90,8 +90,8 @@ export function Account({ email, saved, canSignIn }: { email?: string; saved?: P
         </nav>
       </section>
       <section className="panel">
-        <h2>{t("المظهر واللغة")}</h2>
-        <PrefsButtons theme />
+        <h2>{t("اللغة")}</h2>
+        <PrefsButtons />
       </section>
       {email && <SignOut />}
     </main>
