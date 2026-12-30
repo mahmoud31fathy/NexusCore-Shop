@@ -12,8 +12,8 @@ export function useT() {
   return useMemo(() => translator(lang), [lang]);
 }
 
-/** The dark theme and language buttons. */
-export function PrefsButtons() {
+/** The language button, and the dark theme one where `theme` asks for it. */
+export function PrefsButtons({ theme: withTheme }: { theme?: boolean }) {
   const { lang, theme } = useContext(Context);
   const t = useT();
   const router = useRouter();
@@ -24,8 +24,8 @@ export function PrefsButtons() {
   };
   const other = lang === "ar" ? "en" : "ar";
   return (
-    <div className="menu prefs" role="group" aria-label={t("المظهر واللغة")}>
-      <button className="theme" disabled={busy} aria-pressed={theme === "dark"} onClick={() => save("theme", theme === "dark" ? "light" : "dark")}><Icon name={theme === "dark" ? "sun" : "moon"} /><span>{t("الوضع الغامق")}</span></button>
+    <div className="menu prefs" role="group" aria-label={t(withTheme ? "المظهر واللغة" : "اللغة")}>
+      {withTheme && <button className="theme" disabled={busy} aria-pressed={theme === "dark"} onClick={() => save("theme", theme === "dark" ? "light" : "dark")}><Icon name={theme === "dark" ? "sun" : "moon"} /><span>{t("الوضع الغامق")}</span></button>}
       <button disabled={busy} lang={other} onClick={() => save("lang", other)}><Icon name="globe" />{other === "en" ? "English" : "العربية"}</button>
     </div>
   );

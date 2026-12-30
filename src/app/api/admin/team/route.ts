@@ -2,7 +2,7 @@ import { answer, isAdmin } from "@/lib/api";
 import { database } from "@/lib/db";
 import { team } from "@/lib/team";
 
-/** Body: { name, storeId } for a shop, { name } for a rider. The answer holds the only copy of the key. */
+/** Body: { name, email, storeId } for a shop, { name, email } for a rider, { name, email, admin: true } for an admin. The answer holds the only copy of the key. */
 export async function POST(request: Request) {
   if (!(await isAdmin())) return answer({ error: "not_found" });
   return answer(await team(database()).add(await request.json().catch(() => null)));

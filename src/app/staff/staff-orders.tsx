@@ -4,7 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { useT } from "@/components/prefs";
 import { Logo } from "@/components/logo";
-import { offline } from "@/components/office";
+import { offline } from "@/components/auth";
 import { Money } from "@/components/ui";
 import { stores } from "@/lib/catalog";
 import type { Job } from "@/lib/orders";

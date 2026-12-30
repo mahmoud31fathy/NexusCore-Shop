@@ -128,7 +128,10 @@ svg { display: block; flex: none; }
 .menu > * { min-height: 56px; padding: 0 16px; display: flex; align-items: center; gap: 10px; border-radius: 16px; background: var(--tile); font-weight: 600; }
 .menu > :only-child { grid-column: 1 / -1; }
 .menu svg { color: var(--link); }
-.menu + .prefs { margin-top: -16px; }
+.face { width: 64px; height: 64px; font-size: var(--heading); font-weight: 700; }
+.facts-list { display: grid; gap: 12px; }
+.facts-list dt { font-size: var(--caption); color: var(--soft); }
+.facts-list dd { overflow-wrap: anywhere; }
 .prefs [aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--link); }
 
 /* A section and its shops */
@@ -193,6 +196,18 @@ svg { display: block; flex: none; }
 .field input::placeholder { color: var(--soft); }
 [dir="rtl"] .field input[dir="ltr"] { text-align: right; }
 .field input[aria-invalid="true"] { border-color: var(--red); }
+.password { position: relative; }
+.password > label { font-weight: 500; }
+.password input { padding-inline-end: 84px; }
+/* The box stays left to right for Arabic pages too, so the room for the button follows the page. */
+[dir="rtl"] .password input { padding-inline: 14px; padding-left: 84px; }
+.password .link { position: absolute; inset-inline-end: 6px; bottom: 3px; font-size: var(--caption); }
+[dir="rtl"] .field input.code, .code { text-align: center; font-size: var(--heading); font-weight: 600; letter-spacing: .3em; }
+.auth { max-width: 420px; gap: 18px; }
+.auth > img { align-self: center; }
+.auth > .soft { text-align: center; }
+.link.center { align-self: center; }
+.auth .link { display: inline-flex; align-items: center; }
 .error { color: var(--red); font-size: var(--caption); }
 .panel { display: flex; flex-direction: column; gap: 14px; }
 .check { min-height: 44px; display: flex; align-items: center; gap: 10px; cursor: pointer; }
@@ -264,7 +279,7 @@ svg { display: block; flex: none; }
 .office-bar nav a[aria-current] { border-color: var(--link); color: var(--link); }
 .office { flex: 1; width: 100%; max-width: 1440px; margin: 0 auto; padding: 16px 16px 40px; display: flex; flex-direction: column; gap: 16px; }
 .office .btn { min-height: 46px; padding: 0 18px; border-radius: 10px; }
-.office .field > span:first-child { font-size: var(--caption); color: var(--soft); }
+.office .field > :is(span, label):first-child { font-size: var(--caption); color: var(--soft); }
 .office .field :is(input, select) { min-height: 46px; padding-block: 6px; border-color: var(--edge); border-radius: 10px; background-color: var(--bg); }
 .office .field input[aria-invalid="true"] { border-color: var(--red); }
 .sheet { padding: 16px; display: flex; flex-direction: column; gap: 14px; border: 1px solid var(--rule); border-radius: 12px; background: var(--bg); }
@@ -387,7 +402,6 @@ svg { display: block; flex: none; }
   .nav nav svg { display: none; }
   .nav .prefs { margin-inline-start: 28px; display: flex; gap: 8px; }
   .nav .prefs > * { min-height: 44px; border-radius: 22px; }
-  .nav .theme span { display: none; }
   .badge { position: static; margin-inline-start: 6px; }
   .nav nav a { flex-direction: row; }
   .home { gap: 18px; }

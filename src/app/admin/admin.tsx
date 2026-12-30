@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { type InputHTMLAttributes, type ReactNode, useState } from "react";
 import { Art, artNames, Icon } from "@/components/art";
 import { Logo } from "@/components/logo";
-import { offline } from "@/components/office";
+import { offline } from "@/components/auth";
 import { useT } from "@/components/prefs";
 import { Money } from "@/components/ui";
 import { categories, type Product, type Store } from "@/lib/catalog";

@@ -9,7 +9,7 @@ export const en: Record<string, string> = {
   "الرئيسية": "Home", "عروض": "Offers", "السلة المجمعة": "Basket", "استكشف": "Explore", "حسابي": "Account", "التنقل": "Main menu",
   "رجوع": "Back", "ضيف {0}": "Add {0}", "كمية {0}": "Quantity of {0}", "زوّد": "Add one", "قلّل": "Remove one", "ج.م": "EGP", "{0} دقيقة": "{0} min", "تقييم": "Rating",
   "روح للرئيسية": "Go to home", "الباسكت": "Basket", "الباسكت، {0}": "Basket, {0}", "{0} صنف": "{0} items",
-  "الوضع الغامق": "Dark theme", "المظهر واللغة": "Theme and language",
+  "الوضع الغامق": "Dark theme", "المظهر واللغة": "Theme and language", "اللغة": "Language",
   "الصفحة دي مش موجودة": "This page does not exist", "ممكن يكون الرابط قديم أو فيه غلطة.": "The link may be old or have a mistake.",
 
   // Home
@@ -41,15 +41,15 @@ export const en: Record<string, string> = {
   "مش قادرين نجيب طلباتك": "We can't load your orders", "اتأكد من النت، وهنجرّب تاني لوحدنا.": "Check your connection. We keep trying.",
 
   // Shops and riders
-  "طلبات المحلات والمناديب": "Shop and rider orders", "مفتاح الدخول": "Access key", "للمحلات والمناديب بس. كل واحد بياخد مفتاحه من الإدارة.": "For shops and riders only. The management gives each person their own key.", "للإدارة بس.": "For the management only.",
-  "الإدارة": "Management", "الطلبات": "Orders", "فريق العمل": "Team", "الفريق": "Team", "ضيف حد للفريق": "Add someone", "شغله إيه": "What they do", "مندوب توصيل": "Delivery rider", "محل: {0}": "Shop: {0}", "اعمل مفتاح دخول": "Make an access key",
+  "طلبات المحلات والمناديب": "Shop and rider orders", 
+  "الإدارة": "Management", "الطلبات": "Orders", "فريق العمل": "Team", "الفريق": "Team", "ضيف حد للفريق": "Add someone", "شغله إيه": "What they do", "مندوب توصيل": "Delivery rider", "محل: {0}": "Shop: {0}", 
   "المحل بيشوف أصنافه بس، من غير بيانات العميل. المندوب بيشوف العنوان والتليفون والمبلغ.": "A shop sees only its own items, without the customer's details. A rider sees the address, phone and cash.",
-  "مفتاح {0}": "Key for {0}", "انسخه وابعته له دلوقتي. مش هيظهر تاني.": "Copy it and send it to them now. It will not be shown again.", "انسخ المفتاح": "Copy key", "اتنسخ": "Copied", "تمام، حفظته": "Done, I saved it",
-  "لسه مفيش حد. ضيف أول محل أو مندوب.": "Nobody yet. Add the first shop or rider.", "مش هيعرف يدخل تاني. تشيله؟": "They will not be able to sign in again. Remove them?", "المفتاح القديم هيقف. تعمل واحد جديد؟": "The old key will stop working. Make a new one?", "مفتاح جديد": "New key",
+  "اتنسخ": "Copied", "تمام، حفظته": "Done, I saved it",
+  "لسه مفيش حد. ضيف أول محل أو مندوب.": "Nobody yet. Add the first shop or rider.", "مش هيعرف يدخل تاني. تشيله؟": "They will not be able to sign in again. Remove them?", 
   "الطلب ده مبقاش متاح ليك.": "This order is no longer available to you.",
   "طلبات جديدة": "New orders", "بتتجهّز": "Being prepared", "جاهزة للاستلام": "Ready for pickup", "في الطريق للعميل": "On the way",
   "محلات ظاهرة للعملاء": "Shops customers see", "محلات مخفية": "Hidden shops", "أصناف متاحة": "Products on sale", "أصناف مش متاحة": "Products not on sale",
-  "دخول": "Sign in", "خروج": "Sign out", "المفتاح مش صحيح.": "That key is not right.",
+  "دخول": "Sign in", "خروج": "Sign out", 
   "التطبيق في وضع العرض، والطلبات بتتحرك لوحدها. حط ADMIN_KEY في إعدادات السيرفر عشان الشاشة دي تشتغل.": "The app is in demo mode and orders move by themselves. Set ADMIN_KEY on the server to use this screen.",
   "اعرض طلبات": "Show orders for", "طلب شغّال": "active orders", "بقاله {0}": "{0} ago", "اتصل بـ {0}": "Call {0}", "سجّل دخولك": "Sign in to continue", "مفيش طلبات دلوقتي. أي طلب جديد هيظهر هنا لوحده.": "No orders right now. New ones show up here by themselves.",
   "طلب جديد": "New order", "بيتجهّز": "Being prepared", "جاهز ومستني المندوب": "Ready, waiting for the rider", "مع المندوب": "With the rider", "اتسلّم": "Delivered",
@@ -57,10 +57,10 @@ export const en: Record<string, string> = {
   "الكود مش صحيح. اسأل العميل عنه تاني.": "That code is not right. Ask the customer again.", "حالة الطلب اتغيرت. راجعها قبل ما تكمّل.": "The order has changed. Check it before you go on.", "مفيش اتصال بالسيرفر. اتأكد من النت وجرّب تاني.": "Can't reach the server. Check your connection and try again.",
 
   // Customer sign-in
-  "احفظ طلباتك بإيميلك": "Save your orders with your email", "هنبعتلك كود، من غير كلمة سر. لو غيّرت موبايلك، ادخل بنفس الإيميل وهتلاقي طلباتك.": "We send you a code, no password needed. If you change phones, sign in with the same email to find your orders.",
-  "الإيميل": "Email", "ابعت الكود": "Send code", "بعتنا كود على {0}. لو مش لاقيه، بص في الرسايل غير المرغوبة.": "We sent a code to {0}. If you can't find it, check your spam folder.", "الكود": "Code", "ابعت كود جديد": "Send a new code", "غيّر الإيميل": "Change email", "بعتنا كود جديد.": "We sent a new code.",
-  "داخل بحسابك": "You are signed in", "طلباتك محفوظة، وهتلاقيها على أي موبايل تدخل منه بنفس الإيميل.": "Your orders are saved. Find them on any phone by signing in with this email.",
-  "اكتب إيميل صحيح، زي name@example.com.": "Write a valid email, such as name@example.com.", "الكود مش صحيح أو وقته خلص.": "That code is wrong or has expired.", "محاولات كتير. استنى شوية وجرّب تاني.": "Too many tries. Wait a few minutes and try again.", "مقدرناش نبعت أو نراجع الكود. جرّب تاني بعد شوية.": "We couldn't send or check the code. Try again in a while.",
+  
+  "الإيميل": "Email", "ابعت الكود": "Send code", "الكود": "Code", "ابعت كود جديد": "Send a new code", "غيّر الإيميل": "Change email", "بعتنا كود جديد.": "We sent a new code.",
+  "طلباتك محفوظة، وهتلاقيها على أي موبايل تدخل منه بنفس الإيميل.": "Your orders are saved. Find them on any phone by signing in with this email.",
+  "اكتب إيميل صحيح، زي name@example.com.": "Write a valid email, such as name@example.com.", "الكود مش صحيح أو وقته خلص.": "That code is wrong or has expired.", "محاولات كتير. استنى شوية وجرّب تاني.": "Too many tries. Wait a few minutes and try again.", 
 
   // Admin
   "إدارة المحلات": "Manage shops", "حط ADMIN_KEY في إعدادات السيرفر عشان الشاشة دي تشتغل.": "Set ADMIN_KEY on the server to use this screen.", "المحلات": "Shops", "كل المحلات": "All shops", "محل جديد": "New shop",
@@ -73,7 +73,7 @@ export const en: Record<string, string> = {
   "اكتب رقم مش أقل من أسرع وقت، ولا أكتر من 180.": "Write a number from the fastest time up to 180.", "اكتب اسم الصنف.": "Write the product's name.", "اكتب السعر بالجنيه، زي 125 أو 42.50.": "Write the price in EGP, such as 125 or 42.50.",
 
   // Account and wallet
-  "طلباتك ورصيدك": "Your orders and balance", "المحفظة": "Wallet", "بياناتك وعنوانك": "Your details and address", "احفظ": "Save", "اتحفظ.": "Saved.",
+  "طلباتك ورصيدك": "Your orders and balance", "المحفظة": "Wallet", "بياناتك وعنوانك": "Your details and address", "من غير حساب": "Not signed in", "عدّل": "Edit", "إلغاء": "Cancel", "آخر طلب": "Latest order", "كل طلباتي": "All my orders", "سجّل دخولك تاني وبعدين احفظ.": "Sign in again, then save.", "احفظ": "Save", "اتحفظ.": "Saved.",
   "نقطة": "points", "رصيدك": "Your balance", "تقدر تستخدمه في أي طلب": "Use it on any order", "المستوى {0}": "{0} level", "البرونزي": "Bronze", "الفضي": "Silver", "الدهبي": "Gold", "باقي {0} نقطة للمستوى {1}": "{0} points to {1} level", "حوّل {0} نقطة لرصيد": "Turn {0} points into balance", "آخر الحركات": "Latest activity",
   "رصيد تجريبي": "Sample balance", "دفع من المحفظة للطلب {0}": "Paid from wallet for order {0}", "استرداد الطلب {0}": "Refund for order {0}", "نقاط الطلب {0}": "Points from order {0}", "تحويل {0} نقطة": "{0} points turned into balance",
 
@@ -106,4 +106,39 @@ export const en: Record<string, string> = {
   "واقي شمس": "Sunscreen", "50 مللي، SPF 50": "50 ml, SPF 50", "شامبو": "Shampoo", "400 مللي، للاستخدام اليومي": "400 ml, for daily use", "معجون أسنان": "Toothpaste", "100 مللي، بالنعناع": "100 ml, mint", "لزق جروح": "Plasters", "علبة 20 قطعة": "Box of 20", "مناديل": "Tissues", "علبة 200 منديل": "Box of 200",
   "فيتامين سي": "Vitamin C", "30 قرص": "30 tablets", "كريم مرطب": "Moisturising cream", "50 مللي": "50 ml", "غسول وش": "Face wash", "150 مللي": "150 ml", "قطن": "Cotton", "كيس 100 جرام": "100 g bag", "كحول": "Alcohol", "رشاش 250 مللي": "250 ml spray",
   "حفاضات أطفال": "Baby diapers", "40 قطعة": "40 pieces", "صابون أطفال": "Baby soap", "قطعتين": "2 pieces", "ترمومتر ديجيتال": "Digital thermometer", "قياس في دقيقة": "Reads in a minute", "فرشة أسنان": "Toothbrush", "شامبو أطفال": "Baby shampoo", "300 مللي": "300 ml",
+  "راجع الإيميل وكلمة السر.": "Check the email and password.",
+  "حصلت مشكلة عندنا. اطلب كود جديد وجرّب تاني.": "Something went wrong on our side. Ask for a new code and try again.",
+  "كلمة السر لازم تكون 8 حروف أو أكتر.": "The password needs 8 characters or more.",
+  "كلمة السر (8 حروف أو أكتر)": "Password (8 characters or more)",
+  "كلمة السر": "Password",
+  "اخفيها": "Hide",
+  "اظهرها": "Show",
+  "الإيميل أو كلمة السر مش صحيحة.": "The email or password is not right.",
+  "نسيت كلمة السر؟": "Forgot password?",
+  "اعمل حساب جديد": "Create an account",
+  "اعمل حساب": "Create account",
+  "بعتنا رسالة على {0}. دوس على الزرار اللي فيها، أو اكتب الكود هنا. لو مش لاقيها، بص في الرسايل غير المرغوبة.": "We emailed {0}. Press the button in it, or type the code here. If you can't find it, check your spam folder.",
+  "تأكيد": "Confirm",
+  "احفظ كلمة السر الجديدة": "Save new password",
+  "رجوع لتسجيل الدخول": "Back to sign in",
+  "عندك حساب؟ سجّل دخولك": "Have an account? Sign in",
+  "اللينك ده اتستخدم قبل كده أو وقته خلص.": "This link was already used or has expired.",
+  "ابعت لينك جديد": "Send a new link",
+  "فاضل خطوة: اختار كلمة سر لحساب {0}.": "One step left: choose a password for {0}.",
+  "ثانية واحدة، بنأكد إيميلك..": "One second, confirming your email..",
+  "جرّب تاني": "Try again",
+  "تسجيل الدخول": "Sign in",
+  "حساب جديد": "New account",
+  "طلباتك وعنوانك هيبقوا معاك على أي موبايل.": "Your orders and address follow you to any phone.",
+  "كلمة سر جديدة": "New password",
+  "اكتب إيميلك وكلمة السر الجديدة، وهنبعتلك رسالة تأكدها.": "Type your email and the new password, and we email you to confirm it.",
+  "تأكيد الإيميل": "Confirm email",
+  "دخول فريق العمل": "Team sign in",
+  "للمحلات والمناديب والإدارة بس. الإدارة بتديك كلمة السر.": "For shops, riders and management only. The management gives you the password.",
+  "الإيميل ده متضاف قبل كده.": "This email was already added.",
+  "المحل بيشوف أصنافه بس، من غير بيانات العميل. المندوب بيشوف العنوان والتليفون والمبلغ. الإدارة بتشوف وتعدّل كل حاجة.": "A shop sees only its own items, without the customer's details. A rider sees the address, phone and cash. Management sees and changes everything.",
+  "كلمة سر {0}": "Password for {0}",
+  "ابعتها له دلوقتي مع لينك الدخول. مش هتظهر تاني.": "Send it to them now with the sign-in link. It will not be shown again.",
+  "انسخ كلمة السر": "Copy password",
+  "كلمة السر القديمة هتقف. تعمل واحدة جديدة؟": "The old password will stop working. Make a new one?",
 };

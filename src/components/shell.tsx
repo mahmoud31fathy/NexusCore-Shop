@@ -24,7 +24,7 @@ export function Nav() {
   const path = usePathname();
   const t = useT();
   const count = cartCount(useApp().cart);
-  if (path === "/staff" || path.startsWith("/admin")) return null;
+  if (path.startsWith("/staff") || path.startsWith("/admin")) return null;
   return (
     <div className={path !== "/cart" && tabs.some((tab) => tab.href === path) ? "nav" : "nav inner"}>
       <Link className="wordmark" href="/" translate="no"><img src="/icon.svg" alt="" width="36" height="36" />{brand.name}</Link>

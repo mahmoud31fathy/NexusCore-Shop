@@ -3,13 +3,11 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { type ReactNode, useState } from "react";
-import type { Role } from "@/lib/api";
 import { brand } from "@/lib/brand";
+import { EmailField, offline, PasswordField } from "./auth";
 import { PrefsButtons, useT } from "./prefs";
 
 // The frame of the pages for people who work here: shops, riders and admins.
-export const offline = "مفيش اتصال بالسيرفر. اتأكد من النت وجرّب تاني.";
-
 const pages = [["/staff", "الطلبات"], ["/admin", "المحلات"], ["/admin/team", "فريق العمل"]] as const;
 
 /** Admins move between all the pages, everyone else has one. */
@@ -24,7 +22,7 @@ export function Office({ title, signedIn, admin, children }: { title: string; si
           <img src="/icon.svg" alt={brand.name} width="32" height="32" />
           <b translate="no">{brand.name}</b>
           <h1>{title}</h1>
-          <PrefsButtons />
+          <PrefsButtons theme={path === "/staff"} />
           {signedIn && <button className="out" onClick={async () => { await fetch("/api/login", { method: "DELETE" }).catch(() => null); router.refresh(); }}>{t("خروج")}</button>}
         </div>
         {admin && <nav aria-label={t("الإدارة")}>{pages.map(([href, label]) => <Link key={href} href={href} aria-current={path === href ? "page" : undefined}>{t(label)}</Link>)}</nav>}
@@ -34,8 +32,8 @@ export function Office({ title, signedIn, admin, children }: { title: string; si
   );
 }
 
-/** Each role has its own key. */
-export function SignIn({ role, title, about }: { role: Role; title: string; about: string }) {
+/** Shops, riders and admins share this page, the server knows whose email it is. */
+export function StaffLogin() {
   const t = useT();
   const router = useRouter();
   const [problem, setProblem] = useState("");
@@ -43,19 +41,20 @@ export function SignIn({ role, title, about }: { role: Role; title: string; abou
   async function submit(e: React.SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     setBusy(true);
-    const key = new FormData(e.currentTarget).get("key");
-    const response = await fetch("/api/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ role, key }) }).catch(() => null);
+    const response = await fetch("/api/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.fromEntries(new FormData(e.currentTarget))) }).catch(() => null);
+    const { home } = ((await response?.json().catch(() => null)) ?? {}) as { home?: string };
     setBusy(false);
-    setProblem(response?.ok ? "" : response?.status === 403 ? "المفتاح مش صحيح." : response?.status === 429 ? "محاولات كتير. استنى شوية وجرّب تاني." : offline);
-    if (response?.ok) router.refresh();
+    if (home) { router.replace(home); return router.refresh(); }
+    setProblem(response?.status === 403 ? "الإيميل أو كلمة السر مش صحيحة." : response?.status === 429 ? "محاولات كتير. استنى شوية وجرّب تاني." : offline);
   }
   return (
-    <Office title={title}>
+    <Office title={t("دخول فريق العمل")}>
       <form className="sheet panel sign-in" onSubmit={submit}>
         <img src="/icon.svg" alt="" width="52" height="52" />
-        <div><h2>{t("سجّل دخولك")}</h2><p className="soft">{about}</p></div>
-        <label className="field"><span>{t("مفتاح الدخول")}</span><input name="key" type="password" autoComplete="current-password" dir="ltr" required aria-invalid={!!problem} aria-describedby="key-error" /></label>
-        <p className="error" id="key-error" role="alert">{problem && t(problem)}</p>
+        <div><h2>{t("سجّل دخولك")}</h2><p className="soft">{t("للمحلات والمناديب والإدارة بس. الإدارة بتديك كلمة السر.")}</p></div>
+        <EmailField invalid={!!problem} />
+        <PasswordField invalid={!!problem} />
+        <p className="error" id="form-error" role="alert">{problem && t(problem)}</p>
         <button className="btn" disabled={busy}>{t("دخول")}</button>
       </form>
     </Office>

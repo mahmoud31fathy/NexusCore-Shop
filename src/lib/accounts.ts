@@ -1,9 +1,9 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { Db } from "./db.ts";
 import type { Failure } from "./orders.ts";
-import { checkEmail, toDigits } from "./profile.ts";
+import { checkEmail, checkProfile, type Profile, toDigits } from "./profile.ts";
 
-export type AccountFailure = "too_many" | "no_email";
+export type AccountFailure = "too_many" | "no_email" | "need_password" | "taken";
 export type Customer = { id: string; email?: string };
 type Auth = { url: string; key: string };
 
@@ -15,15 +15,29 @@ export const isGuest = (value = "") => /^[\w-]{32}$/.test(value);
 /** Supabase emails the code and checks it. After that the app keeps its own session. */
 export function accounts(db: Db, auth: Auth, send: typeof fetch = fetch) {
   // shortcut: Supabase sees every customer as this one server and allows about 30 tries in 5 minutes, turn on its IP address forwarding when that gets tight.
-  const ask = (path: string, body: object) =>
-    send(`${auth.url}/auth/v1/${path}`, { method: "POST", headers: { apikey: auth.key, "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(10_000) }).catch(() => null);
+  const ask = (path: string, body: object, token?: string) =>
+    send(`${auth.url}/auth/v1/${path}`, { method: token ? "PUT" : "POST", headers: { apikey: auth.key, "Content-Type": "application/json", ...(token && { Authorization: `Bearer ${token}` }) }, body: JSON.stringify(body), signal: AbortSignal.timeout(10_000) }).catch(() => null);
   async function refused(response: Response | null, otherwise: Failure | AccountFailure) {
     const reason = ((await response?.json().catch(() => null)) as { error_code?: string } | null)?.error_code;
     console.error("Supabase sign-in:", response?.status ?? "no answer", reason ?? "");
     return { error: response?.status === 429 ? ("too_many" as const) : otherwise };
   }
 
+  /** Opens the account and moves the orders this browser made as a `guest` into it. */
+  async function open(id: string, email: string, guest?: string, signOutOthers = false) {
+    const customer = `account:${id}`;
+    const session = newToken();
+    await db.transaction(async (query) => {
+      if (signOutOthers) await query("delete from sessions where customer = $1", [customer]);
+      await query("insert into sessions (token, customer, email) values ($1, $2, $3)", [hash(session), customer, email]);
+      if (guest && isGuest(guest)) await query("update orders set customer = $2 where customer = $1", [guest, customer]);
+    });
+    return { session };
+  }
+  type Opened = { access_token?: string; user?: { id?: string; email?: string } };
+
   return {
+    /** For a new address and a known one alike, so nobody can ask who has an account. */
     async sendCode(typed: unknown) {
       const email = checkEmail(typed);
       if (!email) return { error: "bad_request" as const };
@@ -31,26 +45,42 @@ export function accounts(db: Db, auth: Auth, send: typeof fetch = fetch) {
       return response?.ok ? { ok: true } : refused(response, "no_email");
     },
 
-    /** Opens the account and moves the orders this browser made as a `guest` into it. */
-    async signIn(typed: unknown, code: unknown, guest?: string) {
+    /** The `code` or the `link` from the email proves the address. Only then is the password set, and other devices are signed out. */
+    async confirm(typed: unknown, proof: { code?: unknown; link?: unknown }, password: string, guest?: string) {
       const email = checkEmail(typed);
-      const token = toDigits(code);
-      if (!email || !/^\d{6,10}$/.test(token)) return { error: "wrong_code" as const };
-      const response = await ask("verify", { type: "email", email, token });
+      const token = toDigits(proof.code);
+      const link = typeof proof.link === "string" && /^[\w-]{20,200}$/.test(proof.link) ? proof.link : undefined;
+      if (!email || (!link && !/^\d{6,10}$/.test(token))) return { error: "wrong_code" as const };
+      const response = await ask("verify", link ? { type: "email", token_hash: link } : { type: "email", email, token });
       if (!response?.ok) return refused(response, response && response.status < 500 ? "wrong_code" : "no_email");
-      const { user } = (await response.json()) as { user?: { id?: string } };
-      if (!user?.id) return refused(null, "no_email");
-      const customer = `account:${user.id}`;
-      const session = newToken();
-      await db.transaction(async (query) => {
-        await query("insert into sessions (token, customer, email) values ($1, $2, $3)", [hash(session), customer, email]);
-        if (guest && isGuest(guest)) await query("update orders set customer = $2 where customer = $1", [guest, customer]);
-      });
-      return { session };
+      const { user, access_token } = (await response.json()) as Opened;
+      // A link made for another address must not take this one's password.
+      if (!user?.id || !access_token || checkEmail(user.email) !== email) return { error: "wrong_code" as const };
+      const saved = await ask("user", { password }, access_token);
+      if (!saved?.ok && ((await saved?.clone().json().catch(() => null)) as { error_code?: string } | null)?.error_code !== "same_password") return refused(saved, "no_email");
+      return open(user.id, email, guest, true);
+    },
+
+    async login(typed: unknown, password: unknown, guest?: string) {
+      const email = checkEmail(typed);
+      if (!email || typeof password !== "string" || !password) return { error: "wrong_code" as const };
+      const response = await ask("token?grant_type=password", { email, password });
+      if (!response?.ok) return refused(response, response && response.status < 500 ? "wrong_code" : "no_email");
+      const { user } = (await response.json()) as Opened;
+      return user?.id ? open(user.id, email, guest) : { error: "no_email" as const };
     },
 
     async find(session: string): Promise<Customer | undefined> {
       return (await db.query("select customer as id, email from sessions where token = $1 and created_at > now() - interval '1 year'", [hash(session)])).rows[0];
+    },
+    async profile(customer: string): Promise<Profile | undefined> {
+      return (await db.query("select name, phone, address from profiles where customer = $1", [customer])).rows[0];
+    },
+    async saveProfile(customer: string, typed: unknown) {
+      const { profile, errors } = checkProfile(Object(typed));
+      if (Object.keys(errors).length) return { error: "bad_request" as const };
+      await db.query("insert into profiles (customer, name, phone, address) values ($1, $2, $3, $4) on conflict (customer) do update set name = $2, phone = $3, address = $4", [customer, profile.name, profile.phone, profile.address]);
+      return { ok: true };
     },
     signOut: (session: string) => db.query("delete from sessions where token = $1", [hash(session)]),
   };

@@ -6,7 +6,6 @@ import { allow } from "./limits.ts";
 import { orderBook, type Failure } from "./orders.ts";
 import { team, type Worker } from "./team.ts";
 
-export type Role = "staff" | "admin";
 /** Without an ADMIN_KEY this is a demo: orders move by themselves, and nobody can sign in to work. */
 export const adminKey = () => process.env.ADMIN_KEY;
 export const orders = () => orderBook(database(), !adminKey());
@@ -25,7 +24,7 @@ export async function visitor(): Promise<Customer | undefined> {
   return account || (guest && isGuest(guest) ? { id: guest } : undefined);
 }
 
-const codes: Record<Failure | AccountFailure, number> = { bad_request: 400, wrong_code: 403, not_found: 404, prices_changed: 409, too_late: 409, too_many: 429, no_email: 502 };
+const codes: Record<Failure | AccountFailure, number> = { bad_request: 400, wrong_code: 403, not_found: 404, prices_changed: 409, too_late: 409, taken: 409, need_password: 428, too_many: 429, no_email: 502 };
 export const answer = (result: { error: Failure | AccountFailure } | object, status = 200) =>
   Response.json(result, { status: "error" in result ? codes[result.error as Failure | AccountFailure] : status, headers: { "Cache-Control": "no-store" } });
 
@@ -43,17 +42,16 @@ export async function tooMany(what: string, max: number, minutes: number, who?: 
 const hash = (text: string) => createHash("sha256").update(text).digest();
 const same = (a: string, b: string) => timingSafeEqual(hash(a), hash(b));
 const bearer = async () => ((await headers()).get("authorization") ?? "").replace(/^Bearer /, "");
-// shortcut: admins share one key, give each their own once there are several.
+/** The owner's own key. Other admins get a login on the team page. */
 export const isAdminKey = (typed: string) => !!adminKey() && same(typed, adminKey()!);
 /** What an admin's device keeps. Changing the key signs every device out. */
 export const adminPass = () => hash(`admin ${adminKey()}`).toString("base64url");
-export async function isAdmin() {
-  return !!adminKey() && (isAdminKey(await bearer()) || same((await cookies()).get("admin")?.value ?? "", adminPass()));
-}
+const isOwner = async () => isAdminKey(await bearer()) || same((await cookies()).get("admin")?.value ?? "", adminPass());
+export const isAdmin = async () => (await atDesk())?.role === "admin";
 /** Who is working on orders from this device: a shop's person, a rider or an admin. */
 export async function atDesk(): Promise<Worker | undefined> {
   if (!adminKey()) return;
-  if (await isAdmin()) return { role: "admin", name: "" };
+  if (await isOwner()) return { role: "admin", name: "" };
   const key = (await bearer()) || (await cookies()).get("staff")?.value;
   return key ? team(database()).find(key) : undefined;
 }

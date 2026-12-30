@@ -55,7 +55,8 @@ Amounts are in piastres (100 = 1 EGP). Errors come as `{ "error": "..." }`: `bad
 | Request | What it does |
 | --- | --- |
 | `GET /api/catalog` | Sections, shops and products. |
-| `POST /api/account` | `{ email }` sends a sign-in code. `{ email, code }` signs in and moves this browser's orders to the account. |
+| `POST /api/account` | `{ step: "register", email, password }` emails a code and a link, also for a forgotten password. `{ step: "confirm", email, code or link, password }` sets the password and signs in. `{ step: "login", email, password }` signs in. Both move this browser's orders to the account. |
+| `PUT /api/account` | `{ name, phone, address }` saves the signed-in customer's details to the account. |
 | `DELETE /api/account` | Signs this browser out. |
 | `GET /api/orders` | The account's orders, or this browser's when nobody is signed in, newest first. |
 | `POST /api/orders` | `{ requestId, cart: { productId: qty }, profile: { name, phone, address }, total }`. The server prices the basket itself and refuses when `total` differs. The same `requestId` never orders twice. |
@@ -63,33 +64,33 @@ Amounts are in piastres (100 = 1 EGP). Errors come as `{ "error": "..." }`: `bad
 | `GET /api/staff/orders` | Active orders. Riders and admins get whole orders, a shop only its own part, without the customer, the other shops or the totals. |
 | `PATCH /api/staff/orders/:id` | `{ storeId, status }` with `preparing`, `ready`, `picked_up` or `delivered` (this last one also needs the customer's `code`), or `{ status: "cancelled" }`. A shop may only send `preparing` and `ready` for itself, a rider the other three. |
 
-The staff requests need the header `Authorization: Bearer <key>` with a personal key or `ADMIN_KEY`, or the cookie from `POST /api/login` with `{ role: "staff" or "admin", key }`.
+The staff requests need the header `Authorization: Bearer <key>` with a personal key or `ADMIN_KEY`, or the cookie from `POST /api/login` with `{ email, password }`, where the password is that key.
 
-These need `ADMIN_KEY` the same way: `POST /api/admin/stores` and `POST /api/admin/products` save a shop or product, with an `id` they change it, without one they add it. `/api/admin/team` adds a person with `POST { name, storeId }` (no `storeId` = rider), makes a new key with `PATCH { id }`, and removes one with `DELETE { id }`.
+These need an admin the same way: `POST /api/admin/stores` and `POST /api/admin/products` save a shop or product, with an `id` they change it, without one they add it. `/api/admin/team` adds a person with `POST { name, email, storeId }` (no `storeId` = rider, `admin: true` = admin), makes a new key with `PATCH { id }`, and removes one with `DELETE { id }`.
 
 ## Customer sign-in
 
-Signing in is optional: customers can order without it. Supabase sends the code and checks it, then the app keeps its own session for a year.
+An account is optional: customers can order without one. They register at `/register` and sign in at `/login` with an email and password, and `/forgot` sets a new password. Supabase keeps the passwords and sends the emails, then the app keeps its own session for a year.
 
-Supabase's built-in email reaches only members of its own team, a few times an hour, so set this up before customers use it:
+The email holds a code and a link to `/confirm`. The password is set only after one of them proves the address. A link opened in another browser asks for the password again, so nobody can register someone else's email with a password of their own.
 
-1. Supabase dashboard > Authentication > Emails > SMTP Settings: connect an email sending service.
-2. In the same place, under Templates, put this in both **Confirm sign up** and **Magic link or OTP**, in place of the link:
+In the Supabase dashboard, under Authentication:
 
-```html
-<h2>Basket</h2>
-<p>كود الدخول / Your code: <strong>{{ .Token }}</strong></p>
-```
+1. Emails > SMTP Settings: connect an email sending service. The built-in one reaches only the project's own team.
+2. Emails > Templates: put `supabase/templates/code.html` in both **Confirm sign up** and **Magic link or OTP**. Change the site's address in it when the domain changes.
+3. Sign In / Providers > Email: Email OTP length 6.
 
 ## Shop and rider screen
 
-Each person has their own key, made by an admin at `/admin/team`. The key is shown once and only a hash of it is stored. A new key or removing the person signs out all their devices at once.
+People at work sign in at `/staff/login` with their email and a password made by an admin at `/admin/team`. The password is shown once and only a hash of it is stored. A new password or removing the person signs out all their devices at once.
 
 At `/staff`, a shop sees only its own part of each order and marks it as preparing or ready. A rider sees every active order with the customer, address and cash, and collects, delivers with the customer's code, or cancels. Riders are not assigned to orders yet, so each one sees them all. Admins see everything. New orders appear within 5 seconds.
 
 ## Admin screen
 
-Open `/admin` and sign in with `ADMIN_KEY` to add and edit shops, products and prices. Changes reach customers at once; orders already placed keep their names and prices. Nothing is deleted: untick "On sale" or "Visible to customers" to hide it. A new shop shows once it has a product on sale.
+Sign in at `/staff/login` as an admin to add and edit shops, products and prices. Changes reach customers at once; orders already placed keep their names and prices. Nothing is deleted: untick "On sale" or "Visible to customers" to hide it. A new shop shows once it has a product on sale.
+
+The owner signs in with any email and `ADMIN_KEY` as the password, then adds the other admins at `/admin/team`.
 
 ## Not on the server yet
 

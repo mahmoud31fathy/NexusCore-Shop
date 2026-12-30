@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { Office, SignIn } from "@/components/office";
+import { redirect } from "next/navigation";
+import { Office } from "@/components/office";
 import { adminKey, atDesk } from "@/lib/api";
 import { getT } from "@/lib/prefs-server";
 import { StaffOrders } from "./staff-orders";
@@ -11,6 +12,6 @@ export default async function StaffPage() {
   const title = t("طلبات المحلات والمناديب");
   const worker = await atDesk();
   if (worker) return <Office title={title} signedIn admin={worker.role === "admin"}><StaffOrders worker={worker} /></Office>;
-  if (adminKey()) return <SignIn role="staff" title={title} about={t("للمحلات والمناديب بس. كل واحد بياخد مفتاحه من الإدارة.")} />;
+  if (adminKey()) redirect("/staff/login");
   return <Office title={title}><p>{t("التطبيق في وضع العرض، والطلبات بتتحرك لوحدها. حط ADMIN_KEY في إعدادات السيرفر عشان الشاشة دي تشتغل.")}</p></Office>;
 }

@@ -1,50 +1,99 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import { Icon } from "@/components/art";
+import { offline } from "@/components/auth";
 import { focusFirstError, ProfileFields, readProfile } from "@/components/profile-fields";
 import { PrefsButtons, useT } from "@/components/prefs";
+import { Ticket } from "@/components/ticket";
 import { demo } from "@/lib/catalog";
-import type { Errors } from "@/lib/profile";
-import { SignIn } from "./sign-in";
-import { saveProfile, useApp, useReady } from "@/lib/state";
+import type { Errors, Profile } from "@/lib/profile";
+import { saveProfile, useOrders, useApp, useReady } from "@/lib/state";
+import { SignOut } from "./sign-out";
 
-export function Account({ email, canSignIn }: { email?: string; canSignIn: boolean }) {
-  const app = useApp();
+/** `saved` is what the account keeps. Without an account the details stay on this device. */
+export function Account({ email, saved, canSignIn }: { email?: string; saved?: Profile; canSignIn: boolean }) {
+  const { profile } = useApp();
+  const { orders } = useOrders();
   const t = useT();
   const ready = useReady();
+  const router = useRouter();
   const [errors, setErrors] = useState<Errors>({});
-  const [saved, setSaved] = useState(false);
-  function submit(e: React.SubmitEvent<HTMLFormElement>) {
+  const [editing, setEditing] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState("");
+  const [done, setDone] = useState(false);
+  useEffect(() => {
+    if (saved) saveProfile(saved);
+  }, [saved]);
+
+  async function submit(e: React.SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     const { profile, errors } = readProfile(new FormData(e.currentTarget));
-    const ok = !Object.keys(errors).length;
     setErrors(errors);
-    setSaved(ok);
-    if (ok) saveProfile(profile);
-    else focusFirstError(e.currentTarget, errors);
+    setProblem("");
+    if (Object.keys(errors).length) return focusFirstError(e.currentTarget, errors);
+    if (email) {
+      setBusy(true);
+      const response = await fetch("/api/account", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(profile) }).catch(() => null);
+      setBusy(false);
+      if (!response?.ok) return setProblem(response?.status === 404 ? "سجّل دخولك تاني وبعدين احفظ." : response?.status === 429 ? "محاولات كتير. استنى شوية وجرّب تاني." : offline);
+      router.refresh();
+    }
+    saveProfile(profile);
+    setEditing(false);
+    setDone(true);
   }
+  if (!ready) return <main className="page"><h1>{t("حسابي")}</h1></main>;
+  const { name, phone, address } = profile;
   return (
-    <>
-      <main className="page">
-        <h1>{t("حسابي")}</h1>
-        <nav className="menu" aria-label={t("طلباتك ورصيدك")}>
-          <Link href="/orders"><Icon name="receipt" />{t("طلباتي")}</Link>
-          {demo && <Link href="/wallet"><Icon name="wallet" />{t("المحفظة")}</Link>}
-        </nav>
-        <PrefsButtons />
-        {canSignIn && <SignIn email={email} />}
-        {ready && (
-          // The key shows the account's details after signing in, and clears them after signing out.
-          <form key={email} className="panel" onSubmit={submit} onChange={(e) => { const name = (e.target as unknown as HTMLInputElement).name as keyof Errors; if (errors[name]) setErrors({ ...errors, [name]: undefined }); setSaved(false); }} noValidate>
-            <h2>{t("بياناتك وعنوانك")}</h2>
-            <ProfileFields profile={app.profile} errors={errors} />
-            <button className="btn center">{t("احفظ")}</button>
-            <p role="status">{saved ? t("اتحفظ.") : ""}</p>
+    <main className="page">
+      <header className="intro">
+        <span className="round avatar face" aria-hidden="true">{name ? [...name][0].toUpperCase() : <Icon name="user" />}</span>
+        <div className="grow"><h1>{name || t("حسابي")}</h1><p className="soft">{email ? <bdi>{email}</bdi> : t("من غير حساب")}</p></div>
+      </header>
+      {canSignIn && !email && (
+        <section className="panel">
+          <p className="soft">{t("طلباتك وعنوانك هيبقوا معاك على أي موبايل.")}</p>
+          <Link className="btn" href="/register">{t("اعمل حساب")}</Link>
+          <Link className="btn quiet" href="/login">{t("سجّل دخولك")}</Link>
+        </section>
+      )}
+      <section className="panel" aria-labelledby="details">
+        <div className="between">
+          <h2 id="details">{t("بياناتك وعنوانك")}</h2>
+          {name && !editing && <button className="link" onClick={() => { setEditing(true); setDone(false); }}>{t("عدّل")}</button>}
+        </div>
+        {name && !editing ? (
+          <dl className="facts-list">
+            <div><dt>{t("رقم الموبايل")}</dt><dd><bdi>{phone}</bdi></dd></div>
+            <div><dt>{t("العنوان")}</dt><dd>{t(address)}</dd></div>
+          </dl>
+        ) : (
+          <form className="panel" onSubmit={submit} onChange={(e) => { const field = (e.target as unknown as HTMLInputElement).name as keyof Errors; if (errors[field]) setErrors({ ...errors, [field]: undefined }); }} noValidate>
+            <ProfileFields profile={profile} errors={errors} />
+            {problem && <p className="error" role="alert">{t(problem)}</p>}
+            <button className="btn center" disabled={busy}>{t("احفظ")}</button>
+            {editing && <button type="button" className="link center" onClick={() => { setEditing(false); setErrors({}); setProblem(""); }}>{t("إلغاء")}</button>}
           </form>
         )}
-      </main>
-    </>
+        <p role="status">{done && t("اتحفظ.")}</p>
+      </section>
+      <section className="panel">
+        <h2>{t("آخر طلب")}</h2>
+        {orders?.[0] ? <Ticket order={orders[0]} /> : orders && <p className="soft">{t("لسه مطلبتش حاجة")}</p>}
+        <nav className="menu" aria-label={t("طلباتك ورصيدك")}>
+          <Link href="/orders"><Icon name="receipt" />{t("كل طلباتي")}</Link>
+          {demo && <Link href="/wallet"><Icon name="wallet" />{t("المحفظة")}</Link>}
+        </nav>
+      </section>
+      <section className="panel">
+        <h2>{t("المظهر واللغة")}</h2>
+        <PrefsButtons theme />
+      </section>
+      {email && <SignOut />}
+    </main>
   );
 }

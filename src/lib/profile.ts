@@ -11,6 +11,9 @@ export function checkEmail(typed: unknown) {
   return email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : undefined;
 }
 
+/** Passwords keep their exact characters. bcrypt reads only the first 72 bytes. */
+export const checkPassword = (typed: unknown) => (typeof typed === "string" && typed.length >= 8 && new TextEncoder().encode(typed).length <= 72 ? typed : undefined);
+
 /** The same check runs in the form and on the server. Accepts Arabic digits and spaces in the phone number. */
 export function checkProfile(typed: Record<keyof Profile, unknown>): { profile: Profile; errors: Errors } {
   const field = (name: keyof Profile) => String(typed[name] ?? "").trim().slice(0, limits[name]);

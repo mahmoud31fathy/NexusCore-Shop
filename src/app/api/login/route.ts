@@ -1,20 +1,26 @@
 import { cookies } from "next/headers";
 import { adminPass, answer, isAdminKey, safeCookie, tooMany } from "@/lib/api";
 import { database } from "@/lib/db";
+import { checkEmail } from "@/lib/profile";
 import { team } from "@/lib/team";
 
-/** Body: { role: "staff" | "admin", key }. Staff keys are personal, admins make them. */
+/** Body: { email, password } of someone who works here. The answer says which page is theirs. */
 export async function POST(request: Request) {
-  if (await tooMany("login", 20, 15)) return answer({ error: "too_many" });
-  const { role, key } = Object(await request.json().catch(() => null)) as { role?: unknown; key?: unknown };
-  if (typeof key !== "string") return answer({ error: "wrong_code" });
-  const pass = role === "admin" && isAdminKey(key.trim()) ? adminPass() : role === "staff" && (await team(database()).find(key)) ? key.trim() : undefined;
-  if (!pass) return answer({ error: "wrong_code" });
-  (await cookies()).set(String(role), pass, safeCookie(request, 2592000));
-  return answer({ ok: true });
+  const { email: typed, password } = Object(await request.json().catch(() => null)) as { email?: unknown; password?: unknown };
+  const email = checkEmail(typed);
+  if ((await tooMany("login", 20, 15)) || (email && (await tooMany("login", 20, 15, email)))) return answer({ error: "too_many" });
+  if (!email || typeof password !== "string") return answer({ error: "wrong_code" });
+  // shortcut: ADMIN_KEY opens the admin pages with any email, so the owner is never locked out. Limit it to one address once each admin has a login.
+  const owner = isAdminKey(password.trim());
+  const worker = owner ? undefined : await team(database()).find(password, email);
+  if (!owner && !worker) return answer({ error: "wrong_code" });
+  const jar = await cookies();
+  jar.set(owner ? "admin" : "staff", owner ? adminPass() : password.trim(), safeCookie(request, 2592000));
+  jar.delete(owner ? "staff" : "admin");
+  return answer({ home: owner || worker?.role === "admin" ? "/admin" : "/staff" });
 }
 
-/** Signs this device out of both. */
+/** Signs this device out. */
 export async function DELETE() {
   const jar = await cookies();
   jar.delete("staff");
