@@ -20,6 +20,13 @@ const next: Partial<Record<StopStatus, { status: StopStatus; label: string }>> =
   preparing: { status: "ready", label: "الطلب جاهز" },
   ready: { status: "picked_up", label: "استلمته من المحل" },
 };
+// The columns of the board. An order waits in the column of its slowest shop.
+const lanes = [
+  { status: "placed", title: "طلبات جديدة" },
+  { status: "preparing", title: "بتتجهّز" },
+  { status: "ready", title: "جاهزة للاستلام" },
+  { status: "picked_up", title: "في الطريق للعميل" },
+] as const;
 const problems: Record<string, string> = { wrong_code: "الكود مش صحيح. اسأل العميل عنه تاني.", too_late: "حالة الطلب اتغيرت. راجعها قبل ما تكمّل." };
 
 /** One shop sees its own part of each order. Riders see whole orders, with the customer and the cash. */
@@ -54,6 +61,7 @@ export function StaffOrders() {
   }, [refresh]);
 
   const shown = jobs?.filter((job) => !shop || ["placed", "preparing", "ready"].includes(job.stops[shop]));
+  const laneOf = (job: Job) => (shop ? job.stops[shop] : stopStatuses.find((s) => Object.values(job.stops).includes(s)));
   return (
     <>
       <div className="desk">
@@ -68,7 +76,19 @@ export function StaffOrders() {
       </div>
       {failed && <p className="error" role="alert">{t(offline)}</p>}
       {shown?.length === 0 && <p className="sheet pick">{t("مفيش طلبات دلوقتي. أي طلب جديد هيظهر هنا لوحده.")}</p>}
-      <div className="jobs">{shown?.map((job) => <JobCard key={job.id} job={job} shop={shop} now={now} refresh={refresh} />)}</div>
+      {!!shown?.length && (
+        <div className="board">
+          {lanes.slice(0, shop ? 3 : 4).map((lane) => {
+            const inside = shown.filter((job) => laneOf(job) === lane.status);
+            return (
+              <section key={lane.status} className={inside.length ? "lane" : "lane idle"} aria-label={t(lane.title)}>
+                <h2 className={lane.status}>{t(lane.title)}<span>{inside.length}</span></h2>
+                {inside.map((job) => <JobCard key={job.id} job={job} shop={shop} now={now} refresh={refresh} />)}
+              </section>
+            );
+          })}
+        </div>
+      )}
     </>
   );
 }
@@ -98,7 +118,7 @@ function JobCard({ job, shop, now, refresh }: { job: Job; shop: string; now: num
   return (
     <article className="job sheet" aria-label={t("الطلب {0}", job.id)}>
       <div className="between">
-        <h2>{t("الطلب {0}", job.id)}</h2>
+        <h3>{t("الطلب {0}", job.id)}</h3>
         <time dateTime={new Date(job.placedAt).toISOString()}>{new Date(job.placedAt).toLocaleTimeString(t.lang === "en" ? "en-GB" : "ar-EG-u-nu-latn", { hour: "numeric", minute: "2-digit" })}{waited > 0 && <> • {t("بقاله {0}", minutesCount(waited, t.lang))}</>}</time>
       </div>
       {!shop && <div className="who"><div><b>{job.profile.name}</b><p>{t(job.profile.address)}</p></div><a className="btn quiet" href={`tel:${job.profile.phone}`} aria-label={t("اتصل بـ {0}", job.profile.phone)}><bdi dir="ltr">{job.profile.phone}</bdi></a></div>}
@@ -112,8 +132,7 @@ function JobCard({ job, shop, now, refresh }: { job: Job; shop: string; now: num
               const step = shop && status === "ready" ? undefined : next[status];
               return (
                 <div key={id} className="part">
-                  <div className="part-head"><Logo id={id} /><h3 className="grow">{t(job.shops[id])}</h3><span className={`pill ${status}`}>{t(words[status])}</span></div>
-                  <div className="steps" aria-hidden="true">{stopStatuses.slice(1).map((s, i) => <i key={s} className={stopStatuses.indexOf(status) > i ? "on" : ""} />)}</div>
+                  <div className="part-head"><Logo id={id} /><b className="grow">{t(job.shops[id])}</b><span className={`pill ${status}`}>{t(words[status])}</span></div>
                   <ul>{job.lines.filter((l) => l.storeId === id).map((l) => <li key={l.productId}><bdi>{l.qty} ×</bdi> {t(l.name)}</li>)}</ul>
                   {step && <button className={status === "placed" || shop ? "btn" : "btn quiet"} disabled={busy} onClick={() => send({ storeId: id, status: step.status })}>{t(step.label)}</button>}
                 </div>

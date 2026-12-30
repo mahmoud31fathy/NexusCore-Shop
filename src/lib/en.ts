@@ -41,7 +41,10 @@ export const en: Record<string, string> = {
   "مش قادرين نجيب طلباتك": "We can't load your orders", "اتأكد من النت، وهنجرّب تاني لوحدنا.": "Check your connection. We keep trying.",
 
   // Shops and riders
-  "طلبات المحلات والمناديب": "Shop and rider orders", "مفتاح الدخول": "Access key", "دخول": "Sign in", "خروج": "Sign out", "المفتاح مش صحيح.": "That key is not right.",
+  "طلبات المحلات والمناديب": "Shop and rider orders", "مفتاح الدخول": "Access key", "للمحلات والمناديب بس. المفتاح بتاخده من الإدارة.": "For shops and riders only. The management gives you the key.", "لإدارة المحلات والأصناف والأسعار بس.": "For managing shops, products and prices only.",
+  "طلبات جديدة": "New orders", "بتتجهّز": "Being prepared", "جاهزة للاستلام": "Ready for pickup", "في الطريق للعميل": "On the way",
+  "محلات ظاهرة للعملاء": "Shops customers see", "محلات مخفية": "Hidden shops", "أصناف متاحة": "Products on sale", "أصناف مش متاحة": "Products not on sale",
+  "دخول": "Sign in", "خروج": "Sign out", "المفتاح مش صحيح.": "That key is not right.",
   "التطبيق في وضع العرض، والطلبات بتتحرك لوحدها. حط STAFF_KEY في إعدادات السيرفر عشان الشاشة دي تشتغل.": "The app is in demo mode and orders move by themselves. Set STAFF_KEY on the server to use this screen.",
   "اعرض طلبات": "Show orders for", "كل المحلات (للمندوب)": "All shops (riders)", "طلب شغّال": "active orders", "بقاله {0}": "{0} ago", "اتصل بـ {0}": "Call {0}", "سجّل دخولك": "Sign in to continue", "مفيش طلبات دلوقتي. أي طلب جديد هيظهر هنا لوحده.": "No orders right now. New ones show up here by themselves.",
   "طلب جديد": "New order", "بيتجهّز": "Being prepared", "جاهز ومستني المندوب": "Ready, waiting for the rider", "مع المندوب": "With the rider", "اتسلّم": "Delivered",

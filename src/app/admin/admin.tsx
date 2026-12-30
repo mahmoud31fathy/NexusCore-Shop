@@ -16,6 +16,12 @@ export function Admin({ stores, products, shop }: { stores: Store[]; products: P
   const store = stores.find((s) => s.id === shop);
   const own = products.filter((p) => p.storeId === shop);
   const open = !!store || shop === "new";
+  const figures = [
+    ["محلات ظاهرة للعملاء", stores.filter((s) => s.available).length],
+    ["محلات مخفية", stores.filter((s) => !s.available).length],
+    ["أصناف متاحة", products.filter((p) => p.available).length],
+    ["أصناف مش متاحة", products.filter((p) => !p.available).length],
+  ] as const;
   const state = (s: Store) => {
     const count = products.filter((p) => p.storeId === s.id && p.available).length;
     return !s.available ? <span className="pill off">{t("مخفي")}</span> : count ? <span className="soft">{t("{0} صنف", count)}</span> : <span className="pill off">{t("مفيش أصناف متاحة")}</span>;
@@ -53,7 +59,12 @@ export function Admin({ stores, products, shop }: { stores: Store[]; products: P
             </section>
           )}
         </div>
-      ) : <p className="sheet pick">{t("اختار محل من القايمة عشان تعدّل بياناته وأصنافه وأسعاره.")}</p>}
+      ) : (
+        <div className="overview">
+          <dl className="figures">{figures.map(([label, count]) => <div key={label} className="sheet"><dt>{t(label)}</dt><dd>{count}</dd></div>)}</dl>
+          <p className="sheet pick">{t("اختار محل من القايمة عشان تعدّل بياناته وأصنافه وأسعاره.")}</p>
+        </div>
+      )}
     </div>
   );
 }

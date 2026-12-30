@@ -11,6 +11,6 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const t = await getT();
   const title = t("إدارة المحلات");
   if (await isAllowed("admin")) return <Office title={title} signedIn><Admin {...await readCatalog(database().query, true)} shop={String((await searchParams).shop ?? "")} /></Office>;
-  if (keyFor("admin")) return <SignIn role="admin" title={title} />;
+  if (keyFor("admin")) return <SignIn role="admin" title={title} about={t("لإدارة المحلات والأصناف والأسعار بس.")} />;
   return <Office title={title}><p>{t("حط ADMIN_KEY في إعدادات السيرفر عشان الشاشة دي تشتغل.")}</p></Office>;
 }

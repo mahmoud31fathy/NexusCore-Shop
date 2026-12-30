@@ -16,7 +16,8 @@ export function Office({ title, signedIn, children }: { title: string; signedIn?
     <>
       <header className="office-bar">
         <div>
-          <img src="/icon.svg" alt={brand.name} width="40" height="40" />
+          <img src="/icon.svg" alt={brand.name} width="32" height="32" />
+          <b translate="no">{brand.name}</b>
           <h1>{title}</h1>
           <PrefsButtons />
           {signedIn && <button className="out" onClick={async () => { await fetch("/api/login", { method: "DELETE" }).catch(() => null); router.refresh(); }}>{t("خروج")}</button>}
@@ -28,7 +29,7 @@ export function Office({ title, signedIn, children }: { title: string; signedIn?
 }
 
 /** Each role has its own key. */
-export function SignIn({ role, title }: { role: Role; title: string }) {
+export function SignIn({ role, title, about }: { role: Role; title: string; about: string }) {
   const t = useT();
   const router = useRouter();
   const [problem, setProblem] = useState("");
@@ -45,7 +46,8 @@ export function SignIn({ role, title }: { role: Role; title: string }) {
   return (
     <Office title={title}>
       <form className="sheet panel sign-in" onSubmit={submit}>
-        <h2>{t("سجّل دخولك")}</h2>
+        <img src="/icon.svg" alt="" width="52" height="52" />
+        <div><h2>{t("سجّل دخولك")}</h2><p className="soft">{about}</p></div>
         <label className="field"><span>{t("مفتاح الدخول")}</span><input name="key" type="password" autoComplete="current-password" dir="ltr" required aria-invalid={!!problem} aria-describedby="key-error" /></label>
         <p className="error" id="key-error" role="alert">{problem && t(problem)}</p>
         <button className="btn" disabled={busy}>{t("دخول")}</button>
