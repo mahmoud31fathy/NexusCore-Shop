@@ -5,6 +5,8 @@ import { demo, productById, stores } from "./catalog";
 import { isPromo, MAX_QTY, pickupsOf, price, type Pricing } from "./engine";
 import type { IfMissing, OrderLine, ServerOrder } from "./orders";
 import type { Profile } from "./profile";
+import type { SharedBasket } from "./together";
+import { sync } from "./together-state";
 
 export { MAX_QTY };
 // shortcut: the wallet, points and discount code are samples kept on this device, shown only in the demo: the server charges the full price, and a rider must ask for what the customer saw. Move them to it when payment and discounts are agreed.
@@ -27,6 +29,11 @@ type State = {
   /** Points ever earned. The level depends on this, so spending points never lowers it. */
   earned: number;
   moves: Move[];
+  /** The shared basket you are in. Your `cart` is then your part of it. */
+  group: string | null;
+  /** A shared basket as the server last sent it, and what went wrong since. Not saved on the device. */
+  basket: SharedBasket | null;
+  trouble: string | null;
 };
 
 const KEY = "customer-app:v1";
@@ -45,6 +52,9 @@ const initial: State = {
   points: 1360,
   earned: 1360,
   moves: [{ id: "welcome", at: 0, text: "رصيد تجريبي", minor: 12750 }],
+  group: null,
+  basket: null,
+  trouble: null,
 };
 
 let state: State | null = null;
@@ -55,16 +65,16 @@ function read(): State {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? "null") as Partial<State> | null;
     if (!saved) return initial;
     const cart = Object.fromEntries(Object.entries(saved.cart ?? {}).filter(([id, qty]) => productById(id) && Number.isInteger(qty) && qty > 0 && qty <= MAX_QTY));
-    return { ...initial, ...saved, cart, orders: state?.orders ?? null, failed: false };
+    return { ...initial, ...saved, cart, orders: state?.orders ?? null, failed: false, basket: state?.basket ?? null, trouble: null };
   } catch {
     return initial;
   }
 }
-const get = () => (state ??= read());
-function set(change: Partial<State>) {
+export const get = () => (state ??= read());
+export function set(change: Partial<State>) {
   state = { ...get(), ...change };
   try {
-    localStorage.setItem(KEY, JSON.stringify({ ...state, orders: undefined, failed: undefined }));
+    localStorage.setItem(KEY, JSON.stringify({ ...state, orders: undefined, failed: undefined, basket: undefined, trouble: undefined }));
   } catch {
     // Storage is full or blocked: the app keeps working until the page is closed.
   }
@@ -113,9 +123,14 @@ export function setQty(id: string, qty: number) {
   if (qty > 0) cart[id] = Math.min(MAX_QTY, qty);
   else delete cart[id];
   set({ cart });
+  sync();
 }
 /** Puts what is still sold of an old order in the basket, at today's prices, next to what is already there. */
-export const orderAgain = (order: Order) => set({ cart: { ...get().cart, ...Object.fromEntries(order.lines.filter((l) => productById(l.productId)).map((l) => [l.productId, l.qty])) } });
+export function orderAgain(order: Order) {
+  // A shared order can hold more of one thing than one person may add.
+  set({ cart: { ...get().cart, ...Object.fromEntries(order.lines.filter((l) => productById(l.productId)).map((l) => [l.productId, Math.min(MAX_QTY, l.qty)])) } });
+  sync();
+}
 export function applyPromo(code: string) {
   const ok = isPromo(code);
   set({ promo: ok ? code.trim() : "" });
@@ -123,7 +138,7 @@ export function applyPromo(code: string) {
 }
 export const saveProfile = (profile: Profile) => set({ profile });
 /** After signing out, the next person on this device sees no name, address or orders. */
-export const forgetCustomer = () => set({ profile: initial.profile, orders: null });
+export const forgetCustomer = () => set({ profile: initial.profile, orders: null, group: null, basket: null });
 
 /** Works on plain http too, where crypto.randomUUID is missing. */
 export const newId = () => Array.from(crypto.getRandomValues(new Uint32Array(4)), (n) => n.toString(36)).join("");
@@ -177,15 +192,15 @@ export function useOrders() {
 
 /** `accepted` runs just before the basket is emptied. */
 export async function placeOrder(requestId: string, profile: Profile, useWallet: boolean, ifMissing: IfMissing, accepted: () => void): Promise<{ id?: string; changed?: boolean; tooMany?: boolean }> {
-  const { cart, promo } = get();
-  const full = priceCart({ cart, promo: "" });
-  const shown = priceCart({ cart, promo });
+  const { cart, promo, group, basket } = get();
+  const full = group ? basket?.pricing : priceCart({ cart, promo: "" });
+  const shown = group ? full : priceCart({ cart, promo });
   if (!full || !shown) return { changed: true };
   let response: Response;
   let order: ServerOrder | undefined;
   try {
     const known = Object.fromEntries(cartLines(cart).map((l) => [l.productId, l.qty]));
-    response = await fetch("/api/orders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ requestId, cart: known, profile, ifMissing, total: full.totals.total }) });
+    response = await fetch("/api/orders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ requestId, ...(group ? { basket: group } : { cart: known }), profile, ifMissing, total: full.totals.total }) });
     order = ((await response.json()) as { order?: ServerOrder }).order;
   } catch {
     return {};
@@ -193,12 +208,14 @@ export async function placeOrder(requestId: string, profile: Profile, useWallet:
   if (!order) return { changed: response.status === 409, tooMany: response.status === 429 };
   const app = get();
   const walletUsed = demo && useWallet ? Math.min(app.walletMinor, shown.totals.total) : 0;
-  const sample: Sample = { walletUsed, ...(demo && promo && { pricing: shown }) };
+  const sample: Sample = { walletUsed, ...(demo && promo && !group && { pricing: shown }) };
   accepted();
   set({
     profile,
     cart: {},
     promo: "",
+    group: null,
+    basket: null,
     orders: [withSamples(order, sample), ...(app.orders ?? [])],
     samples: { ...app.samples, [order.id]: sample },
     walletMinor: app.walletMinor - walletUsed,

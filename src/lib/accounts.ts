@@ -31,6 +31,7 @@ export function accounts(db: Db, auth: Auth, send: typeof fetch = fetch) {
       if (signOutOthers) await query("delete from sessions where customer = $1", [customer]);
       await query("insert into sessions (token, customer, email) values ($1, $2, $3)", [hash(session), customer, email]);
       if (guest && isGuest(guest)) await query("update orders set customer = $2 where customer = $1", [guest, customer]);
+      if (guest && isGuest(guest)) await query("update basket_people p set customer = $2 where customer = $1 and not exists (select 1 from basket_people where basket_id = p.basket_id and customer = $2)", [guest, customer]);
     });
     return { session };
   }

@@ -5,7 +5,8 @@ import { usePathname } from "next/navigation";
 import { brand } from "@/lib/brand";
 import { productById } from "@/lib/catalog";
 import { cartCount, priceCart, useApp } from "@/lib/state";
-import { storesCount } from "@/lib/words";
+import { useShared } from "@/lib/together-state";
+import { membersCount, storesCount } from "@/lib/words";
 import { Icon } from "./art";
 import { Basket, fillFor } from "./basket";
 import { PrefsButtons, useT } from "./prefs";
@@ -48,7 +49,19 @@ export function TripBar() {
   const t = useT();
   const app = useApp();
   const cart = priceCart(app);
-  if (!cart || !(path === "/" || path === "/offers" || path === "/search" || path.startsWith("/category/") || path.startsWith("/store/"))) return null;
+  const here = path === "/" || path === "/offers" || path === "/search" || path.startsWith("/category/") || path.startsWith("/store/");
+  const { basket } = useShared(here ? app.group : null);
+  // The host may order while you are still looking around.
+  const shared = basket ?? (app.basket?.order ? app.basket : null);
+  if (here && shared && (app.group || !cart))
+    return (
+      <Link className="tripbar" href={`/together/${shared.id}`}>
+        <Basket light fill={fillFor(cartCount(app.cart))} goods={Object.keys(app.cart).flatMap((id) => productById(id)?.art ?? [])} />
+        <span className="grow"><b>{t("باسكت {0}", shared.host)}</b><small>{shared.order ? t("اتطلب! شوف حصتك") : membersCount(shared.count, t.lang)}</small></span>
+        {shared.pricing && <Money minor={shared.order ? (shared.people.find((p) => p.you)?.share.total ?? 0) : shared.pricing.totals.total} />}
+      </Link>
+    );
+  if (!cart || !here) return null;
   return (
     <Link className="tripbar" href="/cart" aria-label={t("الباسكت، {0}", storesCount(cart.subOrders.length, t.lang))}>
       <Basket light fill={fillFor(cartCount(app.cart))} goods={Object.keys(app.cart).flatMap((id) => productById(id)?.art ?? [])} />

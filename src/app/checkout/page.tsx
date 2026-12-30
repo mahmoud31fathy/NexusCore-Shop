@@ -11,6 +11,7 @@ import { demo } from "@/lib/catalog";
 import type { IfMissing } from "@/lib/orders";
 import type { Errors } from "@/lib/profile";
 import { newId, placeOrder, priceCart, savedOnDelivery, useApp, useReady } from "@/lib/state";
+import { allProducts, useShared } from "@/lib/together-state";
 
 const missing: [IfMissing, string][] = [
   ["remove", "شيلها، وماتحسبهاش عليا"],
@@ -29,9 +30,11 @@ export default function Checkout() {
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
   const [problem, setProblem] = useState("");
-  const pricing = priceCart(app);
-  if (!ready || sent) return <><TopBar title={t("العنوان والدفع")} back="/cart" /><main className="page" /></>;
+  const { basket } = useShared(app.group);
+  const pricing = app.group ? basket?.pricing : priceCart(app);
+  if (!ready || sent || (app.group && !basket)) return <><TopBar title={t("العنوان والدفع")} back="/cart" /><main className="page" /></>;
   if (!pricing) return <><TopBar title={t("العنوان والدفع")} back="/cart" /><main className="page"><Empty title={t("الباسكت فاضي")} text={t("اختار حاجة من المحلات الأول.")}><Basket fill={0} /></Empty></main></>;
+  if (basket && !basket.people.some((p) => p.you && p.host)) return <><TopBar title={t("العنوان والدفع")} back="/cart" /><main className="page"><Empty title={t("باسكت {0}", basket.host)} text={t("لما تخلصوا، الطلب هيتبعت من عند {0}.", basket.host)} href="/cart" action={t("روح للباسكت")}><Basket fill={0.5} /></Empty></main></>;
   const wallet = useWallet ? Math.min(app.walletMinor, pricing.totals.total) : 0;
 
   async function submit(e: React.SubmitEvent<HTMLFormElement>) {
@@ -64,7 +67,7 @@ export default function Checkout() {
             <label className="check"><input type="checkbox" checked={useWallet} onChange={(e) => setUseWallet(e.target.checked)} /><span>{t("استخدم رصيد المحفظة")} (<Money minor={app.walletMinor} />)</span></label>
           )}
         </section>
-        <Bill pricing={pricing} wallet={wallet} saved={savedOnDelivery(app.cart, pricing)} />
+        <Bill pricing={pricing} wallet={wallet} saved={savedOnDelivery(basket ? allProducts(basket) : app.cart, pricing)} />
         {problem && <p className="error" role="alert">{t(problem)}</p>}
       </main>
       <footer className="bar"><button className="btn wide" disabled={sending}><span>{t("هات الباسكت")}</span><Money minor={pricing.totals.total - wallet} /></button></footer>

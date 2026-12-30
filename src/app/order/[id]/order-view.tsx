@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { type CSSProperties, useState } from "react";
 import { Again } from "@/components/again";
 import { Art, Icon } from "@/components/art";
@@ -84,6 +85,7 @@ export function OrderView({ id }: { id: string }) {
         ) : <button className="btn quiet center" onClick={() => setAsking(true)}>{t("إلغاء الطلب")}</button>)}
         <section className="panel"><h2>{t("اللي طلبته")}</h2><ul className="items">{order.lines.map((l) => <li key={l.productId}>{l.gone ? <><s>{t(l.name)}</s><span className="soft">{t("خلصت، ومش محسوبة")}</span></> : <><span>{t(l.name)}</span><bdi>× {l.qty}</bdi></>}</li>)}</ul></section>
         <Bill pricing={order.pricing} wallet={order.walletUsed} />
+        {order.basket && <Link className="btn quiet" href={`/together/${order.basket}`}>{t("مين هيدفع كام؟")}</Link>}
         {order.status !== "active" && <Again order={order} />}
         {order.demo && !cancelled && !delivered && <p className="note">{t("عرض تجريبي: الباسكت بيتحرك أسرع من الحقيقي.")}</p>}
       </main>

@@ -1,8 +1,9 @@
 import { randomInt } from "node:crypto";
 import { type Db, readCatalog } from "./db.ts";
-import { MAX_QTY, pickupsOf, price, withoutItems, type Pricing } from "./engine.ts";
+import { pickupsOf, price, withoutItems, type Pricing } from "./engine.ts";
 import { checkProfile, type Profile } from "./profile.ts";
 import type { Worker } from "./team.ts";
+import { cartToOrder, checkCart, markOrdered } from "./together.ts";
 import { canCancel, demoSeconds, demoStatus, stopStatuses, type StopStatus } from "./tracking.ts";
 
 export type OrderLine = { productId: string; storeId: string; name: string; priceMinor: number; qty: number; /** The shop ran out of it, so it is not charged. */ gone?: boolean };
@@ -29,14 +30,16 @@ export type ServerOrder = {
   minutes: number;
   code: string;
   demo: boolean;
+  /** The shared basket it came from. */
+  basket?: string;
 };
 /** What people who work on orders get. The delivery code stays out: the customer says it at the door. */
-export type Job = Omit<ServerOrder, "code" | "profile" | "pricing" | "stars"> & Partial<Pick<ServerOrder, "profile" | "pricing">> & { code?: undefined; /** For a shop, only when the customer asked to be called. */ phone?: string };
+export type Job = Omit<ServerOrder, "code" | "profile" | "pricing" | "stars" | "basket"> & Partial<Pick<ServerOrder, "profile" | "pricing">> & { code?: undefined; basket?: undefined; /** For a shop, only when the customer asked to be called. */ phone?: string };
 export type Failure = "bad_request" | "prices_changed" | "not_found" | "too_late" | "wrong_code" | "last_item";
 type Result = { order: ServerOrder } | { error: Failure };
 type Row = {
   id: number; customer: string; placed_at: Date; status: OrderStatus; name: string; phone: string; address: string; code: string; pricing: Pricing;
-  stops: Record<string, StopStatus>; shops: Record<string, string>; lines: OrderLine[]; longest: number;
+  stops: Record<string, StopStatus>; shops: Record<string, string>; lines: OrderLine[]; longest: number; basket: string | null;
   stars: Record<string, number | null>; if_missing: IfMissing;
 };
 type Query = Db["query"];
@@ -49,12 +52,13 @@ const select = `select o.*,
   (select json_object_agg(store_id, stars) from order_stops where order_id = o.id) as stars,
   (select json_object_agg(s.id, s.name) from order_stops t join stores s on s.id = t.store_id where t.order_id = o.id) as shops,
   (select json_agg(json_build_object('productId', product_id, 'storeId', store_id, 'name', name, 'priceMinor', price_minor, 'qty', qty, 'gone', gone) order by position) from order_lines where order_id = o.id) as lines,
-  (select max(s.max_minutes) from order_stops t join stores s on s.id = t.store_id where t.order_id = o.id) as longest
+  (select max(s.max_minutes) from order_stops t join stores s on s.id = t.store_id where t.order_id = o.id) as longest,
+  (select id from baskets where order_id = o.id) as basket
   from orders o`;
 
 /** The part of an order this person needs. Shops get neither the customer nor the other shops, but may call a customer who asked for it. */
 function seenBy(worker: Worker, order: ServerOrder): Job {
-  if (worker.role !== "shop") return { ...order, code: undefined };
+  if (worker.role !== "shop") return { ...order, code: undefined, basket: undefined };
   const { id, placedAt, status, minutes, demo, lines, stops, shops, ifMissing } = order;
   const own = worker.storeId;
   return { id, placedAt, status, minutes, demo, ifMissing, ...(ifMissing === "call" && { phone: order.profile.phone }), lines: lines.filter((l) => l.storeId === own), stops: { [own]: stops[own] }, shops: { [own]: shops[own] } };
@@ -85,7 +89,7 @@ export function orderBook(db: Db, demo: boolean, clock = Date.now) {
     const placedAt = row.placed_at.getTime();
     const elapsed = Math.max(0, clock() - placedAt) / 1000;
     return {
-      id: String(row.id), placedAt, status: row.status, pricing: row.pricing, code: row.code, demo, stops: row.stops, shops: row.shops, lines: row.lines, stars: row.stars, ifMissing: row.if_missing,
+      id: String(row.id), placedAt, status: row.status, pricing: row.pricing, code: row.code, demo, basket: row.basket ?? undefined, stops: row.stops, shops: row.shops, lines: row.lines, stars: row.stars, ifMissing: row.if_missing,
       profile: { name: row.name, phone: row.phone, address: row.address },
       minutes: Math.max(1, Math.ceil(demo ? (1 - elapsed / demoSeconds(row.pricing.trips)) * row.longest : row.longest - elapsed / 60)),
     };
@@ -98,12 +102,13 @@ export function orderBook(db: Db, demo: boolean, clock = Date.now) {
   }
 
   return {
-    /** Prices come from the database, never from the request. `total` is what the customer was shown: when it differs, nothing is ordered. */
+    /** The items are the request's `cart`, or everyone's in the shared `basket`. Prices come from the database, never from the request. `total` is what the customer was shown: when it differs, nothing is ordered. */
     async place(customer: string, body: unknown): Promise<Result> {
-      if (!isObject(body) || !isObject(body.cart) || !isObject(body.profile) || typeof body.requestId !== "string" || !/^\w{8,64}$/.test(body.requestId)) return { error: "bad_request" };
+      if (!isObject(body) || !isObject(body.profile) || typeof body.requestId !== "string" || !/^\w{8,64}$/.test(body.requestId)) return { error: "bad_request" };
       const { profile, errors } = checkProfile(body.profile as Record<keyof Profile, unknown>);
-      const cart = Object.entries(body.cart);
-      if (Object.keys(errors).length || !cart.length || cart.length > 100 || cart.some(([, qty]) => !Number.isInteger(qty) || Number(qty) < 1 || Number(qty) > MAX_QTY)) return { error: "bad_request" };
+      const own = checkCart(body.cart);
+      const shared = typeof body.basket === "string" ? body.basket : undefined;
+      if (Object.keys(errors).length || (!shared && (!own || !Object.keys(own).length))) return { error: "bad_request" };
       const { requestId, total } = body;
       // Pages opened before this choice existed do not send it.
       const ifMissing = missingChoices.find((c) => c === (body.ifMissing ?? "remove"));
@@ -114,11 +119,15 @@ export function orderBook(db: Db, demo: boolean, clock = Date.now) {
         const made = await before();
         if (made) return reread(query, made);
         const { stores, products } = await readCatalog(query);
+        const together = shared ? await cartToOrder(query, shared, customer) : undefined;
+        if (together && "error" in together) return together;
+        const cart = Object.entries(together?.cart ?? own ?? {});
         const lines = cart.flatMap(([id, qty]) => {
           const p = products.find((p) => p.id === id);
-          return p ? [{ productId: id, storeId: p.storeId, name: p.name, priceMinor: p.priceMinor, qty: Number(qty) }] : [];
+          return p ? [{ productId: id, storeId: p.storeId, name: p.name, priceMinor: p.priceMinor, qty }] : [];
         });
-        if (lines.length !== cart.length) return { error: "prices_changed" as const };
+        // In a shared basket, what is no longer sold already left everyone's screen and total.
+        if (!lines.length || (!shared && lines.length !== cart.length)) return { error: "prices_changed" as const };
         const pricing = price(lines, pickupsOf(stores));
         if (pricing.totals.total !== total) return { error: "prices_changed" as const };
         const id = (
@@ -129,6 +138,7 @@ export function orderBook(db: Db, demo: boolean, clock = Date.now) {
         ).rows[0]?.id;
         // Its twin was stored while this one was being priced.
         if (!id) return reread(query, await before());
+        if (shared) await markOrdered(query, shared, id);
         await query(
           `insert into order_lines (order_id, position, product_id, store_id, name, price_minor, qty)
            select $1, l.n, l.v->>'productId', l.v->>'storeId', l.v->>'name', (l.v->>'priceMinor')::int, (l.v->>'qty')::int from json_array_elements($2::json) with ordinality l(v, n)`,

@@ -129,7 +129,7 @@ test("the shop gets no phone number unless the customer asked for a call", async
 test("the public key can read none of the tables", async () => {
   const { pg } = await setup();
   const tables = (await pg.query<{ relname: string; relrowsecurity: boolean }>("select relname, relrowsecurity from pg_class where relkind = 'r' and relnamespace = 'public'::regnamespace")).rows;
-  assert.equal(tables.length, 9);
+  assert.equal(tables.length, 11);
   for (const role of ["anon", "authenticated"]) {
     await pg.exec(`set role ${role}`);
     for (const t of tables) {

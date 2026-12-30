@@ -7,6 +7,7 @@ import { Basket } from "@/components/basket";
 import { Logo } from "@/components/logo";
 import { Bill } from "@/components/bill";
 import { useT } from "@/components/prefs";
+import { StartTogether, Together } from "@/components/together";
 import { Empty, Money, Stepper, TopBar } from "@/components/ui";
 import { demo, productById, storeById } from "@/lib/catalog";
 import { applyPromo, cartLines, priceCart, savedOnDelivery, useApp, useReady } from "@/lib/state";
@@ -19,8 +20,10 @@ export default function Cart() {
   const [wrong, setWrong] = useState(false);
   const pricing = priceCart(app);
   const lines = cartLines(app.cart);
+  const shared = app.group ?? (!pricing && app.basket?.order ? app.basket.id : null);
+  if (ready && shared) return <Together id={shared} />;
   if (!pricing)
-    return <><TopBar title={t("الباسكت")} /><main className="page">{ready && <Empty title={t("الباسكت فاضي")} text={t("ضيف من أي محل، ومن كذا محل كمان، وكله يجيلك مرة واحدة.")}><Basket fill={0} /></Empty>}</main></>;
+    return <><TopBar title={t("الباسكت")} /><main className="page">{ready && <Empty title={t("الباسكت فاضي")} text={t("ضيف من أي محل، ومن كذا محل كمان، وكله يجيلك مرة واحدة.")}><Basket fill={0} /></Empty>}{ready && <StartTogether />}</main></>;
   return (
     <>
       <TopBar title={t("الباسكت")} />
@@ -54,6 +57,7 @@ export default function Cart() {
           </form>
         ))}
         <Bill pricing={pricing} saved={savedOnDelivery(app.cart, pricing)} />
+        <StartTogether />
       </main>
       <footer className="bar"><Link className="btn wide" href="/checkout"><span>{t("كمّل للعنوان والدفع")}</span><Money minor={pricing.totals.total} /></Link></footer>
     </>

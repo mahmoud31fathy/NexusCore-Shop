@@ -62,6 +62,8 @@ Amounts are in piastres (100 = 1 EGP). Errors come as `{ "error": "..." }`: `bad
 | `POST /api/orders` | `{ requestId, cart: { productId: qty }, profile: { name, phone, address }, ifMissing, total }`. `ifMissing` is `remove` (default), `replace` or `call`. The server prices the basket itself and refuses when `total` differs. The same `requestId` never orders twice. |
 | `DELETE /api/orders/:id` | Cancels the customer's own order, until a shop starts on it. |
 | `PATCH /api/orders/:id` | `{ storeId, stars }`, 1 to 5: the customer rates a shop of their delivered order. Sending it again replaces the rating. |
+| `POST /api/together` | `{ name, cart }` starts a shared basket. Its `id` is in the link, `/together/:id`. |
+| `/api/together/:id` | `GET` shows it (only the host's name until you join), `POST { name, cart }` joins, `PUT { cart }` saves your own part, `DELETE { person }` takes someone out. Up to 10 people. The host orders it by sending `basket` in place of `cart` to `POST /api/orders`. Errors also `full` 409. |
 | `GET /api/staff/orders` | Active orders. Riders and admins get whole orders, a shop only its own part, without the customer, the other shops or the totals. It gets the phone only when the customer chose to be called about missing items. |
 | `PATCH /api/staff/orders/:id` | `{ storeId, status }` with `preparing`, `ready`, `picked_up` or `delivered` (this last one also needs the customer's `code`), `{ storeId, gone: productId }` when the shop ran out of an item (the total goes down; `last_item` 409 for its only item left), or `{ status: "cancelled" }`. A shop may only send `preparing`, `ready` and `gone` for itself, a rider the other three. |
 

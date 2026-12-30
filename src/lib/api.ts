@@ -3,12 +3,14 @@ import { cookies, headers } from "next/headers";
 import { type AccountFailure, accounts, type Customer, isGuest } from "./accounts.ts";
 import { database } from "./db.ts";
 import { allow } from "./limits.ts";
+import { sharedBaskets } from "./together.ts";
 import { orderBook, type Failure } from "./orders.ts";
 import { team, type Worker } from "./team.ts";
 
 /** Without an ADMIN_KEY this is a demo: orders move by themselves, and nobody can sign in to work. */
 export const adminKey = () => process.env.ADMIN_KEY;
 export const orders = () => orderBook(database(), !adminKey());
+export const baskets = () => sharedBaskets(database());
 
 /** Undefined until the server knows its Supabase project: then the app works without accounts. */
 export function people() {
@@ -24,9 +26,10 @@ export async function visitor(): Promise<Customer | undefined> {
   return account || (guest && isGuest(guest) ? { id: guest } : undefined);
 }
 
-const codes: Record<Failure | AccountFailure, number> = { bad_request: 400, wrong_code: 403, not_found: 404, prices_changed: 409, too_late: 409, last_item: 409, taken: 409, need_password: 428, too_many: 429, no_email: 502 };
-export const answer = (result: { error: Failure | AccountFailure } | object, status = 200) =>
-  Response.json(result, { status: "error" in result ? codes[result.error as Failure | AccountFailure] : status, headers: { "Cache-Control": "no-store" } });
+type AnyFailure = Failure | AccountFailure | "full";
+const codes: Record<AnyFailure, number> = { bad_request: 400, wrong_code: 403, not_found: 404, prices_changed: 409, too_late: 409, last_item: 409, full: 409, taken: 409, need_password: 428, too_many: 429, no_email: 502 };
+export const answer = (result: { error: AnyFailure } | object, status = 200) =>
+  Response.json(result, { status: "error" in result ? codes[result.error as AnyFailure] : status, headers: { "Cache-Control": "no-store" } });
 
 /** Out of reach of page scripts and of requests from other sites. */
 export const safeCookie = (request: Request, maxAge: number) => ({
