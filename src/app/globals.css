@@ -259,6 +259,9 @@ svg { display: block; flex: none; }
 .office-bar .theme span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .office-bar .out { flex: none; }
 @media (max-width: 899px) { .office-bar [lang] svg { display: none; } }
+.office-bar nav { max-width: 1440px; margin: 0 auto; padding: 0 8px; display: flex; }
+.office-bar nav a { min-height: 44px; padding: 0 12px; display: flex; align-items: center; border-bottom: 3px solid transparent; color: var(--soft); font-weight: 500; }
+.office-bar nav a[aria-current] { border-color: var(--link); color: var(--link); }
 .office { flex: 1; width: 100%; max-width: 1440px; margin: 0 auto; padding: 16px 16px 40px; display: flex; flex-direction: column; gap: 16px; }
 .office .btn { min-height: 46px; padding: 0 18px; border-radius: 10px; }
 .office .field > span:first-child { font-size: var(--caption); color: var(--soft); }
@@ -302,6 +305,16 @@ svg { display: block; flex: none; }
 .cash { padding: 10px 12px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 12px; border-radius: 10px; background: var(--tile); }
 .cash .money { font-size: var(--title); font-weight: 700; }
 .job > .link { align-self: start; color: var(--red); font-weight: 500; }
+/* Team */
+.team { display: grid; gap: 16px; align-items: start; }
+.member { padding: 10px 0; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; border-top: 1px solid var(--rule); }
+.member .logo { width: 42px; height: 42px; border-radius: 12px; }
+.member .grow { flex: 1 1 140px; overflow-wrap: anywhere; }
+.member .soft { font-size: var(--caption); }
+.acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.acts .link { color: var(--red); font-weight: 500; }
+.fresh { border-color: var(--link); }
+.fresh code { padding: 12px; border-radius: 10px; background: var(--tile); font: 600 20px/1.5 ui-monospace, Consolas, monospace; text-align: center; user-select: all; }
 /* Admin */
 .overview { display: none; gap: 16px; }
 .figures { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
@@ -344,11 +357,12 @@ svg { display: block; flex: none; }
   .board { grid-template-columns: 1fr 1fr; }
   .lane { padding: 12px; border-radius: 14px; background: var(--tile); }
   .lane.idle { display: grid; }
-  .admin { grid-template-columns: 340px 1fr; }
+  .admin, .team { grid-template-columns: 340px 1fr; }
+  .office-bar nav { padding: 0 12px; }
   .admin.open .shop-list { display: flex; }
   .overview { display: grid; }
   .to-list { display: none; }
-  .shop-list { position: sticky; top: 77px; max-height: calc(100dvh - 93px); overflow-y: auto; scrollbar-width: thin; }
+  .shop-list { position: sticky; top: 121px; max-height: calc(100dvh - 137px); overflow-y: auto; scrollbar-width: thin; }
   .fields { grid-template-columns: 1fr 1fr; }
 }
 @media (min-width: 1180px) { .board { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); } }

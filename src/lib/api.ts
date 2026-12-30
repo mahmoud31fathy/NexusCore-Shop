@@ -4,13 +4,12 @@ import { type AccountFailure, accounts, type Customer, isGuest } from "./account
 import { database } from "./db.ts";
 import { allow } from "./limits.ts";
 import { orderBook, type Failure } from "./orders.ts";
+import { team, type Worker } from "./team.ts";
 
 export type Role = "staff" | "admin";
-export const isRole = (value: unknown): value is Role => value === "staff" || value === "admin";
-/** Without its key a role is closed. */
-export const keyFor = (role: Role) => (role === "staff" ? process.env.STAFF_KEY : process.env.ADMIN_KEY);
-/** Without a STAFF_KEY this is a demo: orders move by themselves. */
-export const orders = () => orderBook(database(), !keyFor("staff"));
+/** Without an ADMIN_KEY this is a demo: orders move by themselves, and nobody can sign in to work. */
+export const adminKey = () => process.env.ADMIN_KEY;
+export const orders = () => orderBook(database(), !adminKey());
 
 /** Undefined until the server knows its Supabase project: then the app works without accounts. */
 export function people() {
@@ -43,11 +42,18 @@ export async function tooMany(what: string, max: number, minutes: number, who?: 
 
 const hash = (text: string) => createHash("sha256").update(text).digest();
 const same = (a: string, b: string) => timingSafeEqual(hash(a), hash(b));
-// shortcut: one key for all shops and riders and one for admins, so changes carry no name. Give each person their own account when sign-in is built.
-export const isKey = (role: Role, typed: string) => !!keyFor(role) && same(typed, keyFor(role)!);
-/** What a signed-in device keeps. Changing the key signs every device out. */
-export const passFor = (role: Role) => hash(`${role} ${keyFor(role)}`).toString("base64url");
-export async function isAllowed(role: Role) {
-  if (!keyFor(role)) return false;
-  return isKey(role, ((await headers()).get("authorization") ?? "").replace(/^Bearer /, "")) || same((await cookies()).get(role)?.value ?? "", passFor(role));
+const bearer = async () => ((await headers()).get("authorization") ?? "").replace(/^Bearer /, "");
+// shortcut: admins share one key, give each their own once there are several.
+export const isAdminKey = (typed: string) => !!adminKey() && same(typed, adminKey()!);
+/** What an admin's device keeps. Changing the key signs every device out. */
+export const adminPass = () => hash(`admin ${adminKey()}`).toString("base64url");
+export async function isAdmin() {
+  return !!adminKey() && (isAdminKey(await bearer()) || same((await cookies()).get("admin")?.value ?? "", adminPass()));
+}
+/** Who is working on orders from this device: a shop's person, a rider or an admin. */
+export async function atDesk(): Promise<Worker | undefined> {
+  if (!adminKey()) return;
+  if (await isAdmin()) return { role: "admin", name: "" };
+  const key = (await bearer()) || (await cookies()).get("staff")?.value;
+  return key ? team(database()).find(key) : undefined;
 }

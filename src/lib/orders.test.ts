@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readCatalog } from "./db.ts";
-import type { orderBook } from "./orders.ts";
 import { setup } from "./test-db.ts";
 
 const profile = { name: "منى", phone: "٠١٠١٢٣٤٥٦٧٨", address: "مدينتي، مجموعة 12، فيلا 14" };
 const body = { requestId: "request-1".replace("-", "_"), cart: { kofta: 1, box: 1, latte: 2 }, profile, total: 43250 };
-const placed = (result: Awaited<ReturnType<ReturnType<typeof orderBook>["place"]>>) => {
+const admin = { role: "admin", name: "" } as const;
+const placed = <T extends object>(result: { order: T } | { error: string }) => {
   assert.ok("order" in result, JSON.stringify(result));
   return result.order;
 };
@@ -47,24 +47,24 @@ test("customers see and cancel only their own orders, and only before a shop sta
   const { id } = placed(await book.place("a", body));
   assert.deepEqual(await book.list("b"), []);
   assert.deepEqual(await book.cancel("b", id), { error: "not_found" });
-  await book.update(id, { storeId: "hoda", status: "preparing" });
+  await book.update(id, { storeId: "hoda", status: "preparing" }, admin);
   assert.deepEqual(await book.cancel("a", id), { error: "too_late" });
   const second = placed(await book.place("a", { ...body, requestId: "request_2" }));
   assert.equal(placed(await book.cancel("a", second.id)).status, "cancelled");
-  assert.deepEqual(await book.update(second.id, { storeId: "hoda", status: "ready" }), { error: "too_late" });
+  assert.deepEqual(await book.update(second.id, { storeId: "hoda", status: "ready" }, admin), { error: "too_late" });
 });
 test("shops move an order forward only, and the door needs the customer's code", async () => {
   const { book } = await setup();
   const { id, code } = placed(await book.place("a", body));
-  assert.equal((await book.queue())[0].code, undefined);
-  assert.ok("order" in (await book.update(id, { storeId: "hoda", status: "ready" })));
-  assert.deepEqual(await book.update(id, { storeId: "hoda", status: "preparing" }), { error: "too_late" });
-  assert.deepEqual(await book.update(id, { storeId: "nour", status: "ready" }), { error: "bad_request" });
-  assert.deepEqual(await book.update(id, { storeId: "hoda", status: "flying" }), { error: "bad_request" });
-  assert.deepEqual(await book.update(id, { storeId: "hoda", status: "delivered", code: "no" }), { error: "wrong_code" });
-  for (const storeId of ["hoda", "zawya"]) assert.equal(placed(await book.update(id, { storeId, status: "delivered", code })).status, "active");
-  assert.equal(placed(await book.update(id, { storeId: "reef", status: "delivered", code })).status, "delivered");
-  assert.equal((await book.queue()).length, 0);
+  assert.equal((await book.queue(admin))[0].code, undefined);
+  assert.ok("order" in (await book.update(id, { storeId: "hoda", status: "ready" }, admin)));
+  assert.deepEqual(await book.update(id, { storeId: "hoda", status: "preparing" }, admin), { error: "too_late" });
+  assert.deepEqual(await book.update(id, { storeId: "nour", status: "ready" }, admin), { error: "bad_request" });
+  assert.deepEqual(await book.update(id, { storeId: "hoda", status: "flying" }, admin), { error: "bad_request" });
+  assert.deepEqual(await book.update(id, { storeId: "hoda", status: "delivered", code: "no" }, admin), { error: "wrong_code" });
+  for (const storeId of ["hoda", "zawya"]) assert.equal(placed(await book.update(id, { storeId, status: "delivered", code }, admin)).status, "active");
+  assert.equal(placed(await book.update(id, { storeId: "reef", status: "delivered", code }, admin)).status, "delivered");
+  assert.equal((await book.queue(admin)).length, 0);
 });
 test("orders move by themselves only in the demo", async () => {
   for (const demo of [true, false]) {
@@ -84,7 +84,7 @@ test("two identical orders at the same moment make one", async () => {
 test("the public key can read none of the tables", async () => {
   const { pg } = await setup();
   const tables = (await pg.query<{ relname: string; relrowsecurity: boolean }>("select relname, relrowsecurity from pg_class where relkind = 'r' and relnamespace = 'public'::regnamespace")).rows;
-  assert.equal(tables.length, 7);
+  assert.equal(tables.length, 8);
   for (const role of ["anon", "authenticated"]) {
     await pg.exec(`set role ${role}`);
     for (const t of tables) {

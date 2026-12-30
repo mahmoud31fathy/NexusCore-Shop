@@ -21,8 +21,7 @@ They live in `.env.local`, which never goes to GitHub.
 | Variable | Meaning |
 | --- | --- |
 | `DATABASE_URL` | Supabase dashboard > Connect > Transaction pooler, with the database password in it. Only the server uses it. |
-| `STAFF_KEY` | A long random secret for shops and riders. **Without it the app is a demo: orders move to "delivered" by themselves, and the discount code, wallet and points show as samples.** With it, only shops and riders move orders, the samples are hidden, and `/staff` opens. Changing it signs every staff device out. |
-| `ADMIN_KEY` | A different secret for admins. It opens `/admin`. Without it that screen is closed. |
+| `ADMIN_KEY` | A long random secret for admins. It opens `/admin`, and signs them in to every order. **Without it the app is a demo: orders move to "delivered" by themselves, and the discount code, wallet and points show as samples.** With it, only shops, riders and admins move orders. Changing it signs every admin device out. |
 | `SUPABASE_URL`, `SUPABASE_KEY` | The project URL and publishable key, for customer sign-in. Without them the account page has no sign-in. |
 
 The tables are in `supabase/migrations`. Row level security is on with no policies, so Supabase's public key can read nothing: everything goes through the API below.
@@ -33,7 +32,7 @@ The app is ready for Vercel. `vercel.json` runs it in Dublin, next to the Supaba
 
 1. Push this folder to GitHub. `.env.local` stays behind, `.gitignore` sees to that.
 2. Vercel > Add New > Project: import the repository. It recognises Next.js, so change no build settings.
-3. Before the first deploy, add every variable from the Settings table under Environment Variables. Use new `STAFF_KEY` and `ADMIN_KEY` values, not the ones from your computer.
+3. Before the first deploy, add every variable from the Settings table under Environment Variables. Use a new `ADMIN_KEY`, not the one from your computer.
 4. Run `npm run db:setup` from your computer whenever `supabase/migrations` has a new file, before deploying the code that needs it.
 5. After deploying, place an order, move it through `/staff`, and cancel or finish it.
 
@@ -61,12 +60,12 @@ Amounts are in piastres (100 = 1 EGP). Errors come as `{ "error": "..." }`: `bad
 | `GET /api/orders` | The account's orders, or this browser's when nobody is signed in, newest first. |
 | `POST /api/orders` | `{ requestId, cart: { productId: qty }, profile: { name, phone, address }, total }`. The server prices the basket itself and refuses when `total` differs. The same `requestId` never orders twice. |
 | `DELETE /api/orders/:id` | Cancels the customer's own order, until a shop starts on it. |
-| `GET /api/staff/orders` | Active orders, for shops and riders. |
-| `PATCH /api/staff/orders/:id` | `{ storeId, status }` with `preparing`, `ready`, `picked_up` or `delivered` (this last one also needs the customer's `code`), or `{ status: "cancelled" }`. |
+| `GET /api/staff/orders` | Active orders. Riders and admins get whole orders, a shop only its own part, without the customer, the other shops or the totals. |
+| `PATCH /api/staff/orders/:id` | `{ storeId, status }` with `preparing`, `ready`, `picked_up` or `delivered` (this last one also needs the customer's `code`), or `{ status: "cancelled" }`. A shop may only send `preparing` and `ready` for itself, a rider the other three. |
 
-The staff requests need the header `Authorization: Bearer <STAFF_KEY>`, or the cookie from `POST /api/login` with `{ role: "staff", key }`.
+The staff requests need the header `Authorization: Bearer <key>` with a personal key or `ADMIN_KEY`, or the cookie from `POST /api/login` with `{ role: "staff" or "admin", key }`.
 
-`POST /api/admin/stores` and `POST /api/admin/products` save a shop or product: with an `id` they change it, without one they add it. They need `ADMIN_KEY` the same way, with the role `admin`.
+These need `ADMIN_KEY` the same way: `POST /api/admin/stores` and `POST /api/admin/products` save a shop or product, with an `id` they change it, without one they add it. `/api/admin/team` adds a person with `POST { name, storeId }` (no `storeId` = rider), makes a new key with `PATCH { id }`, and removes one with `DELETE { id }`.
 
 ## Customer sign-in
 
@@ -84,7 +83,9 @@ Supabase's built-in email reaches only members of its own team, a few times an h
 
 ## Shop and rider screen
 
-Open `/staff` and sign in with `STAFF_KEY`. A shop picks its name and can save that link, such as `/staff?shop=reef`; it sees only its own part of each order. A rider keeps "All shops": customer, address, cash to collect, and the delivery code. New orders appear within 5 seconds. There is one key for everyone, so anyone who has it can see every order.
+Each person has their own key, made by an admin at `/admin/team`. The key is shown once and only a hash of it is stored. A new key or removing the person signs out all their devices at once.
+
+At `/staff`, a shop sees only its own part of each order and marks it as preparing or ready. A rider sees every active order with the customer, address and cash, and collects, delivers with the customer's code, or cancels. Riders are not assigned to orders yet, so each one sees them all. Admins see everything. New orders appear within 5 seconds.
 
 ## Admin screen
 

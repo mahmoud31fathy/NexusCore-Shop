@@ -14,7 +14,7 @@ export function riderPosition(statuses: StopStatus[]) {
   return done === stops ? stops - 0.5 : done - 1;
 }
 
-// The demo clock: with no STAFF_KEY nobody can report progress, so orders move by themselves, faster than in real life.
+// The demo clock: with no ADMIN_KEY nobody can report progress, so orders move by themselves, faster than in real life.
 const ACCEPTED = 8;
 const FIRST_STOP = 18;
 const BETWEEN = 14;

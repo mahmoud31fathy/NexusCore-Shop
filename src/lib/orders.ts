@@ -2,6 +2,7 @@ import { randomInt } from "node:crypto";
 import { type Db, readCatalog } from "./db.ts";
 import { MAX_QTY, pickupsOf, price, type Pricing } from "./engine.ts";
 import { checkProfile, type Profile } from "./profile.ts";
+import type { Worker } from "./team.ts";
 import { canCancel, demoSeconds, demoStatus, stopStatuses, type StopStatus } from "./tracking.ts";
 
 export type OrderLine = { productId: string; storeId: string; name: string; priceMinor: number; qty: number };
@@ -23,6 +24,8 @@ export type ServerOrder = {
   code: string;
   demo: boolean;
 };
+/** What people who work on orders get. The delivery code stays out: the customer says it at the door. */
+export type Job = Omit<ServerOrder, "code" | "profile" | "pricing"> & Partial<Pick<ServerOrder, "profile" | "pricing">> & { code?: undefined };
 export type Failure = "bad_request" | "prices_changed" | "not_found" | "too_late" | "wrong_code";
 type Result = { order: ServerOrder } | { error: Failure };
 type Row = {
@@ -40,6 +43,14 @@ const select = `select o.*,
   (select json_agg(json_build_object('productId', product_id, 'storeId', store_id, 'name', name, 'priceMinor', price_minor, 'qty', qty) order by position) from order_lines where order_id = o.id) as lines,
   (select max(s.max_minutes) from order_stops t join stores s on s.id = t.store_id where t.order_id = o.id) as longest
   from orders o`;
+
+/** The part of an order this person needs. Shops get neither the customer nor the other shops. */
+function seenBy(worker: Worker, order: ServerOrder): Job {
+  if (worker.role !== "shop") return { ...order, code: undefined };
+  const { id, placedAt, status, minutes, demo, lines, stops, shops } = order;
+  const own = worker.storeId;
+  return { id, placedAt, status, minutes, demo, lines: lines.filter((l) => l.storeId === own), stops: { [own]: stops[own] }, shops: { [own]: shops[own] } };
+}
 
 /** `customer` is an account, or the browser that placed the order without one. `demo` lets orders move by themselves. */
 export function orderBook(db: Db, demo: boolean, clock = Date.now) {
@@ -135,15 +146,20 @@ export function orderBook(db: Db, demo: boolean, clock = Date.now) {
       });
     },
 
-    /** What shops and riders have to work on. The delivery code stays out: the customer says it at the door. */
-    queue: async () => ((await db.query(`${select} where o.status = 'active' order by o.id`)).rows as Row[]).map((row) => ({ ...view(row), code: undefined })),
+    /** What this person has to work on. A shop is done with an order once the rider has it. */
+    queue: async (worker: Worker): Promise<Job[]> =>
+      ((await db.query(`${select} where o.status = 'active' order by o.id`)).rows as Row[])
+        .filter((row) => worker.role !== "shop" || ["placed", "preparing", "ready"].includes(row.stops[worker.storeId]))
+        .map((row) => seenBy(worker, view(row))),
 
-    /** A shop or rider reports progress on one shop's part, only ever forward, or cancels the whole order. */
-    async update(id: string, body: unknown): Promise<Result> {
+    /** Reports progress on one shop's part, only ever forward, or cancels the whole order. */
+    async update(id: string, body: unknown, worker: Worker): Promise<{ order: Job } | { error: Failure }> {
       if (!isObject(body)) return { error: "bad_request" };
-      return db.transaction(async (query) => {
+      const may = { shop: ["preparing", "ready"], rider: ["picked_up", "delivered", "cancelled"], admin: null }[worker.role];
+      if ((may && !may.includes(String(body.status))) || (worker.role === "shop" && body.storeId !== worker.storeId)) return { error: "not_found" };
+      const result = await db.transaction<Result>(async (query) => {
         const order = await find(query, id);
-        if (!order) return { error: "not_found" as const };
+        if (!order || (worker.role === "shop" && !Object.hasOwn(order.stops, worker.storeId))) return { error: "not_found" as const };
         if (order.status !== "active") return { error: "too_late" as const };
         if (body.status === "cancelled") {
           await close(query, order.id, "cancelled");
@@ -157,6 +173,7 @@ export function orderBook(db: Db, demo: boolean, clock = Date.now) {
         if (Object.values({ ...order.stops, [body.storeId]: status }).every((s) => s === "delivered")) await close(query, order.id, "delivered");
         return reread(query, order.id);
       });
+      return "order" in result ? { order: seenBy(worker, result.order) } : result;
     },
   };
 }

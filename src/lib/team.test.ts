@@ -1,0 +1,58 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { team } from "./team.ts";
+import { setup } from "./test-db.ts";
+
+const body = { requestId: "request_1", cart: { kofta: 1, box: 1, latte: 2 }, profile: { name: "منى", phone: "01012345678", address: "مدينتي، مجموعة 12، فيلا 14" }, total: 43250 };
+
+test("a key opens one person's login until it is renewed or removed, and is never stored", async () => {
+  const { db } = await setup();
+  const people = team(db);
+  const made = await people.add({ name: " علي ", storeId: "reef" });
+  assert.ok("key" in made);
+  assert.match(made.key, /^\w{5}-\w{5}-\w{5}$/);
+  assert.deepEqual(await people.find(made.key.toLowerCase().replaceAll("-", " ")), { role: "shop", name: "علي", storeId: "reef", shop: "مطعم الريف" });
+  assert.ok(!JSON.stringify([(await db.query("select * from workers")).rows, await people.list()]).includes(made.key));
+  const renewed = await people.renew(made.id);
+  assert.ok("key" in renewed);
+  assert.equal(await people.find(made.key), undefined);
+  assert.ok(await people.find(renewed.key));
+  assert.deepEqual(await people.remove(made.id), { ok: true });
+  assert.equal(await people.find(renewed.key), undefined);
+  const rider = await people.add({ name: "سامي" });
+  assert.ok("key" in rider);
+  assert.equal((await people.find(rider.key))?.role, "rider");
+  for (const bad of [null, {}, { name: "x" }, { name: "علي", storeId: "nowhere" }, { name: "علي", storeId: null }, { name: "علي", storeId: "" }]) assert.deepEqual(await people.add(bad), { error: "bad_request" });
+  for (const id of ["99", "x", undefined]) assert.deepEqual(await people.renew(id), { error: "not_found" });
+  assert.equal(await people.find(""), undefined);
+});
+
+test("a shop sees and changes only its own part of an order", async () => {
+  const { book } = await setup();
+  const made = await book.place("a", body);
+  assert.ok("order" in made);
+  const { id, code } = made.order;
+  const reef = { role: "shop", name: "علي", storeId: "reef", shop: "مطعم الريف" } as const;
+  const [seen] = await book.queue(reef);
+  assert.deepEqual([seen.stops, Object.keys(seen.shops), seen.lines.map((l) => l.productId)], [{ reef: "placed" }, ["reef"], ["kofta"]]);
+  assert.deepEqual([seen.profile, seen.pricing, seen.code], [undefined, undefined, undefined]);
+  assert.ok(!/01012345678|منى|مدينتي|hoda|zawya/.test(JSON.stringify(seen)));
+  assert.deepEqual(await book.queue({ ...reef, storeId: "hara" }), []);
+
+  for (const change of [{ storeId: "hoda", status: "preparing" }, { storeId: "reef", status: "picked_up" }, { storeId: "reef", status: "delivered", code }, { status: "cancelled" }])
+    assert.deepEqual(await book.update(id, change, reef), { error: "not_found" }, JSON.stringify(change));
+  const changed = await book.update(id, { storeId: "reef", status: "ready" }, reef);
+  assert.ok("order" in changed && !JSON.stringify(changed).includes("01012345678"));
+  assert.equal((await book.list("a"))[0].stops.reef, "ready");
+});
+
+test("a rider collects, delivers and cancels, but does not prepare for a shop", async () => {
+  const { book } = await setup();
+  const made = await book.place("a", body);
+  assert.ok("order" in made);
+  const rider = { role: "rider", name: "سامي" } as const;
+  assert.equal((await book.queue(rider))[0].profile?.phone, "01012345678");
+  assert.deepEqual(await book.update(made.order.id, { storeId: "reef", status: "preparing" }, rider), { error: "not_found" });
+  assert.ok("order" in (await book.update(made.order.id, { storeId: "reef", status: "picked_up" }, rider)));
+  assert.ok("order" in (await book.update(made.order.id, { status: "cancelled" }, rider)));
+});

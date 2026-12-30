@@ -1,8 +1,12 @@
-import { answer, isAllowed, orders } from "@/lib/api";
+import { answer, atDesk, orders, tooMany } from "@/lib/api";
 
 /** Body: { storeId, status } or { status: "cancelled" }. "delivered" also needs the customer's `code`. */
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  if (!(await isAllowed("staff"))) return answer({ error: "not_found" });
-  const result = await orders().update((await params).id, await request.json().catch(() => null));
-  return answer("order" in result ? { order: { ...result.order, code: undefined } } : result);
+  const worker = await atDesk();
+  if (!worker) return answer({ error: "not_found" });
+  const { id } = await params;
+  const body = await request.json().catch(() => null);
+  // Four digits are quick to guess without a limit.
+  if (Object(body).status === "delivered" && (await tooMany("door", 20, 15, id))) return answer({ error: "too_many" });
+  return answer(await orders().update(id, body, worker));
 }

@@ -76,7 +76,7 @@ export async function readCatalog(query: Query, all = false): Promise<Catalog> {
 
 /** Gives a server page the shops and products as they are now, read once per visit. */
 export const loadCatalog = cache(async () => {
-  const catalog = { ...(await readCatalog(database().query)), demo: !process.env.STAFF_KEY };
+  const catalog = { ...(await readCatalog(database().query)), demo: !process.env.ADMIN_KEY };
   load(catalog);
   return catalog;
 });

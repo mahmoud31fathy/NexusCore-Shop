@@ -7,12 +7,11 @@ import { Logo } from "@/components/logo";
 import { offline } from "@/components/office";
 import { Money } from "@/components/ui";
 import { stores } from "@/lib/catalog";
-import type { ServerOrder } from "@/lib/orders";
+import type { Job } from "@/lib/orders";
 import { toDigits } from "@/lib/profile";
+import type { Worker } from "@/lib/team";
 import { stopStatuses, type StopStatus } from "@/lib/tracking";
 import { minutesCount } from "@/lib/words";
-
-type Job = Omit<ServerOrder, "code">;
 
 const words: Record<StopStatus, string> = { placed: "طلب جديد", preparing: "بيتجهّز", ready: "جاهز ومستني المندوب", picked_up: "مع المندوب", delivered: "اتسلّم" };
 const next: Partial<Record<StopStatus, { status: StopStatus; label: string }>> = {
@@ -27,14 +26,14 @@ const lanes = [
   { status: "ready", title: "جاهزة للاستلام" },
   { status: "picked_up", title: "في الطريق للعميل" },
 ] as const;
-const problems: Record<string, string> = { wrong_code: "الكود مش صحيح. اسأل العميل عنه تاني.", too_late: "حالة الطلب اتغيرت. راجعها قبل ما تكمّل." };
+const problems: Record<string, string> = { wrong_code: "الكود مش صحيح. اسأل العميل عنه تاني.", too_late: "حالة الطلب اتغيرت. راجعها قبل ما تكمّل.", too_many: "محاولات كتير. استنى شوية وجرّب تاني.", not_found: "الطلب ده مبقاش متاح ليك." };
 
-/** One shop sees its own part of each order. Riders see whole orders, with the customer and the cash. */
-export function StaffOrders() {
+/** One shop sees its own part of each order. Riders see whole orders, with the customer and the cash. Admins can look at both. */
+export function StaffOrders({ worker }: { worker: Worker }) {
   const t = useT();
   const router = useRouter();
-  // The choice stays in the address, so each shop can save its own link.
-  const shop = useSearchParams().get("shop") ?? "";
+  const chosen = useSearchParams().get("shop") ?? "";
+  const shop = worker.role === "shop" ? worker.storeId : worker.role === "admin" ? chosen : "";
   const [jobs, setJobs] = useState<Job[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [now, setNow] = useState(0);
@@ -65,13 +64,13 @@ export function StaffOrders() {
   return (
     <>
       <div className="desk">
-        <label className="field">
+        {worker.role !== "admin" ? <div className="intro">{shop && <Logo id={shop} />}<div><h2>{worker.role === "shop" ? t(worker.shop) : t("مندوب توصيل")}</h2><p className="soft">{worker.name}</p></div></div> : <label className="field">
           <span>{t("اعرض طلبات")}</span>
           <select value={shop} onChange={(e) => window.history.replaceState(null, "", e.target.value ? `?shop=${e.target.value}` : "/staff")}>
-            <option value="">{t("كل المحلات (للمندوب)")}</option>
+            <option value="">{t("كل المحلات")}</option>
             {stores.map((s) => <option key={s.id} value={s.id}>{t(s.name)}</option>)}
           </select>
-        </label>
+        </label>}
         {shown && <p className="tally" role="status"><b>{shown.length}</b> {t("طلب شغّال")}</p>}
       </div>
       {failed && <p className="error" role="alert">{t(offline)}</p>}
@@ -83,7 +82,7 @@ export function StaffOrders() {
             return (
               <section key={lane.status} className={inside.length ? "lane" : "lane idle"} aria-label={t(lane.title)}>
                 <h2 className={lane.status}>{t(lane.title)}<span>{inside.length}</span></h2>
-                {inside.map((job) => <JobCard key={job.id} job={job} shop={shop} now={now} refresh={refresh} />)}
+                {inside.map((job) => <JobCard key={job.id} job={job} shop={shop} rider={worker.role === "rider"} now={now} refresh={refresh} />)}
               </section>
             );
           })}
@@ -93,7 +92,7 @@ export function StaffOrders() {
   );
 }
 
-function JobCard({ job, shop, now, refresh }: { job: Job; shop: string; now: number; refresh: () => Promise<void> }) {
+function JobCard({ job, shop, rider, now, refresh }: { job: Job; shop: string; rider: boolean; now: number; refresh: () => Promise<void> }) {
   const t = useT();
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false);
@@ -121,20 +120,21 @@ function JobCard({ job, shop, now, refresh }: { job: Job; shop: string; now: num
         <h3>{t("الطلب {0}", job.id)}</h3>
         <time dateTime={new Date(job.placedAt).toISOString()}>{new Date(job.placedAt).toLocaleTimeString(t.lang === "en" ? "en-GB" : "ar-EG-u-nu-latn", { hour: "numeric", minute: "2-digit" })}{waited > 0 && <> • {t("بقاله {0}", minutesCount(waited, t.lang))}</>}</time>
       </div>
-      {!shop && <div className="who"><div><b>{job.profile.name}</b><p>{t(job.profile.address)}</p></div><a className="btn quiet" href={`tel:${job.profile.phone}`} aria-label={t("اتصل بـ {0}", job.profile.phone)}><bdi dir="ltr">{job.profile.phone}</bdi></a></div>}
-      {(shop ? [[shop]] : job.pricing.trips).map((trip) => {
+      {!shop && job.profile && <div className="who"><div><b>{job.profile.name}</b><p>{t(job.profile.address)}</p></div><a className="btn quiet" href={`tel:${job.profile.phone}`} aria-label={t("اتصل بـ {0}", job.profile.phone)}><bdi dir="ltr">{job.profile.phone}</bdi></a></div>}
+      {(shop ? [[shop]] : (job.pricing?.trips ?? [])).map((trip) => {
         const left = trip.filter((id) => job.stops[id] !== "delivered");
-        const cash = job.pricing.subOrders.filter((s) => trip.includes(s.storeId)).reduce((sum, s) => sum + s.total, 0);
+        const cash = (job.pricing?.subOrders ?? []).filter((s) => trip.includes(s.storeId)).reduce((sum, s) => sum + s.total, 0);
         return (
           <section key={trip.join()} className="panel">
             {trip.map((id) => {
               const status = job.stops[id];
-              const step = shop && status === "ready" ? undefined : next[status];
+              // Shops prepare, riders collect.
+              const step = (shop && status === "ready") || (rider && status !== "ready") ? undefined : next[status];
               return (
                 <div key={id} className="part">
                   <div className="part-head"><Logo id={id} /><b className="grow">{t(job.shops[id])}</b><span className={`pill ${status}`}>{t(words[status])}</span></div>
                   <ul>{job.lines.filter((l) => l.storeId === id).map((l) => <li key={l.productId}><bdi>{l.qty} ×</bdi> {t(l.name)}</li>)}</ul>
-                  {step && <button className={status === "placed" || shop ? "btn" : "btn quiet"} disabled={busy} onClick={() => send({ storeId: id, status: step.status })}>{t(step.label)}</button>}
+                  {step && <button className={status === "placed" || shop || rider ? "btn" : "btn quiet"} disabled={busy} onClick={() => send({ storeId: id, status: step.status })}>{t(step.label)}</button>}
                 </div>
               );
             })}

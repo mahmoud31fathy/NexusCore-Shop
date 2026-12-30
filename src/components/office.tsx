@@ -1,6 +1,7 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
 import { type ReactNode, useState } from "react";
 import type { Role } from "@/lib/api";
 import { brand } from "@/lib/brand";
@@ -9,9 +10,13 @@ import { PrefsButtons, useT } from "./prefs";
 // The frame of the pages for people who work here: shops, riders and admins.
 export const offline = "مفيش اتصال بالسيرفر. اتأكد من النت وجرّب تاني.";
 
-export function Office({ title, signedIn, children }: { title: string; signedIn?: boolean; children: ReactNode }) {
+const pages = [["/staff", "الطلبات"], ["/admin", "المحلات"], ["/admin/team", "فريق العمل"]] as const;
+
+/** Admins move between all the pages, everyone else has one. */
+export function Office({ title, signedIn, admin, children }: { title: string; signedIn?: boolean; admin?: boolean; children: ReactNode }) {
   const t = useT();
   const router = useRouter();
+  const path = usePathname();
   return (
     <>
       <header className="office-bar">
@@ -22,6 +27,7 @@ export function Office({ title, signedIn, children }: { title: string; signedIn?
           <PrefsButtons />
           {signedIn && <button className="out" onClick={async () => { await fetch("/api/login", { method: "DELETE" }).catch(() => null); router.refresh(); }}>{t("خروج")}</button>}
         </div>
+        {admin && <nav aria-label={t("الإدارة")}>{pages.map(([href, label]) => <Link key={href} href={href} aria-current={path === href ? "page" : undefined}>{t(label)}</Link>)}</nav>}
       </header>
       <main className="office">{children}</main>
     </>
