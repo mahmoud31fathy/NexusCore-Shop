@@ -6,7 +6,7 @@ import { Art, Icon } from "@/components/art";
 import { Basket, fillFor } from "@/components/basket";
 import { Logo } from "@/components/logo";
 import { PrefsButtons, useT } from "@/components/prefs";
-import { Money, Rating } from "@/components/ui";
+import { Money, Rating, ToList } from "@/components/ui";
 import { brand } from "@/lib/brand";
 import { categories, combos, featuredProducts, stores } from "@/lib/catalog";
 import { cartCount, deliveryFor, useApp, useOrders } from "@/lib/state";
@@ -55,6 +55,7 @@ export default function Home() {
         </Link>
       </div>
 
+      <section><ToList /></section>
       <section>
         <h2>{t("عروض السلة الثنائية (كومبو)")}</h2>
         <div className="row combos">

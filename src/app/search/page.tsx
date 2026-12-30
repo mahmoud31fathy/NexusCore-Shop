@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { useT } from "@/components/prefs";
-import { ProductRow, StoreFacts, TopBar } from "@/components/ui";
+import { ProductRow, StoreFacts, ToList, TopBar } from "@/components/ui";
 import { categoryById, products, storeById, stores } from "@/lib/catalog";
 import { en } from "@/lib/en";
 import { normalize } from "@/lib/engine";
@@ -35,6 +35,7 @@ function Search() {
       <main className="page wide">
         <label className="field"><span>{t("بتدوّر على إيه؟")}</span><input type="search" value={text} onChange={(e) => type(e.target.value)} autoComplete="off" placeholder={t("كفتة، لبن، قهوة")} autoFocus enterKeyHint="search" /></label>
         <p className="sr" role="status">{q ? t("{0} نتيجة", shops.length + goods.length) : ""}</p>
+        {!q && <ToList />}
         {shops.length > 0 && <div className="shoplist">{shops.map((s) => <Link key={s.id} href={`/store/${s.id}`}><i className="stop"><Logo id={s.id} /></i><div><b>{t(s.name)}</b><p className="soft">{t(s.kind)}</p><StoreFacts store={s} /></div></Link>)}</div>}
         {goods.length > 0 && <div className="list">{goods.map((p) => <ProductRow key={p.id} product={p} from={storeById(p.storeId)?.name} />)}</div>}
         {q && !shops.length && !goods.length && <div className="empty"><h2>{t("ملقيناش «{0}»", text.trim())}</h2><p>{t("جرّب كلمة أقصر، أو اختار محل من الرئيسية.")}</p><Link className="btn" href="/">{t("روح للرئيسية")}</Link></div>}

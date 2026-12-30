@@ -8,7 +8,7 @@ import { Logo } from "@/components/logo";
 import { Bill } from "@/components/bill";
 import { useT } from "@/components/prefs";
 import { StartTogether, Together } from "@/components/together";
-import { Empty, Money, Stepper, TopBar } from "@/components/ui";
+import { Empty, Money, Stepper, ToList, TopBar } from "@/components/ui";
 import { demo, productById, storeById } from "@/lib/catalog";
 import { applyPromo, cartLines, priceCart, savedOnDelivery, useApp, useReady } from "@/lib/state";
 
@@ -23,7 +23,7 @@ export default function Cart() {
   const shared = app.group ?? (!pricing && app.basket?.order ? app.basket.id : null);
   if (ready && shared) return <Together id={shared} />;
   if (!pricing)
-    return <><TopBar title={t("الباسكت")} /><main className="page">{ready && <Empty title={t("الباسكت فاضي")} text={t("ضيف من أي محل، ومن كذا محل كمان، وكله يجيلك مرة واحدة.")}><Basket fill={0} /></Empty>}{ready && <StartTogether />}</main></>;
+    return <><TopBar title={t("الباسكت")} /><main className="page">{ready && <Empty title={t("الباسكت فاضي")} text={t("ضيف من أي محل، ومن كذا محل كمان، وكله يجيلك مرة واحدة.")}><Basket fill={0} /></Empty>}{ready && <ToList />}{ready && <StartTogether />}</main></>;
   return (
     <>
       <TopBar title={t("الباسكت")} />

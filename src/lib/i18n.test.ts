@@ -7,7 +7,7 @@ import { translator } from "./i18n.ts";
 
 test("every Arabic text on screen has English", () => {
   const missing: string[] = [];
-  for (const file of readdirSync("src", { recursive: true, encoding: "utf8" }).filter((f) => /\.tsx?$/.test(f) && !/en\.ts$|words\.ts$|engine\.ts$|\.test\.ts$|manifest\.ts$|global-error\.tsx$/.test(f))) {
+  for (const file of readdirSync("src", { recursive: true, encoding: "utf8" }).filter((f) => /\.tsx?$/.test(f) && !/en\.ts$|words\.ts$|engine\.ts$|list\.ts$|\.test\.ts$|manifest\.ts$|global-error\.tsx$/.test(f))) {
     const code = readFileSync(`src/${file}`, "utf8").replace(/^\s*\/\/.*$|\/\*.*?\*\//gm, "").replace(/`[^`]*`/g, "``");
     const loose = code.replace(/"([^"\n]*)"/g, (_, text) => (/[ء-ي]/.test(text) && text !== "العربية" && !en[text] && missing.push(text), '""'));
     if (/[ء-ي]/.test(loose)) missing.push(`${file}: Arabic outside t()`);

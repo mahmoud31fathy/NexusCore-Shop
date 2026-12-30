@@ -46,6 +46,12 @@ export function Stepper({ product }: { product: Product }) {
   );
 }
 
+/** The way to the written list. */
+export function ToList() {
+  const t = useT();
+  return <Link className="tolist" href="/list"><Icon name="receipt" /><span className="grow"><b>{t("اكتب لستتك")}</b><small>{t("وإحنا نلاقيها ونحطها في الباسكت")}</small></span><Icon name="forward" size={18} /></Link>;
+}
+
 /** Small upright product, for the rows on the home page. */
 export function ProductTile({ product }: { product: Product }) {
   const t = useT();

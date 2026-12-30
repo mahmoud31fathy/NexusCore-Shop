@@ -125,6 +125,13 @@ export function setQty(id: string, qty: number) {
   set({ cart });
   sync();
 }
+/** Adds several products at once, on top of what is already there. */
+export function addToCart(items: [id: string, qty: number][]) {
+  const cart = { ...get().cart };
+  for (const [id, qty] of items) cart[id] = Math.min(MAX_QTY, (cart[id] ?? 0) + qty);
+  set({ cart });
+  sync();
+}
 /** Puts what is still sold of an old order in the basket, at today's prices, next to what is already there. */
 export function orderAgain(order: Order) {
   // A shared order can hold more of one thing than one person may add.
