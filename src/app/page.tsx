@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Art, Icon } from "@/components/art";
 import { Basket, fillFor } from "@/components/basket";
 import { Logo } from "@/components/logo";
-import { useT } from "@/components/prefs";
+import { PrefsButtons, useT } from "@/components/prefs";
 import { Money } from "@/components/ui";
 import { brand } from "@/lib/brand";
 import { categories, combos, featuredProducts, stores } from "@/lib/catalog";
@@ -27,7 +27,7 @@ export default function Home() {
   return (
     <main className="home">
       <header className="home-top">
-        <Link className="round avatar" href="/account" aria-label={t("حسابي")}><Icon name="user" /></Link>
+        <PrefsButtons theme />
         <Link className="round" href="/orders" aria-label={t(active ? "طلباتي، الباسكت في السكة" : "طلباتي")}><Icon name="bell" />{active && <i className="dot" />}</Link>
         <Link className="address" href="/account" aria-label={t("التوصيل إلى {0}", t(profile.address))}><b>{t(profile.address)}</b><Icon name="pin" /></Link>
       </header>

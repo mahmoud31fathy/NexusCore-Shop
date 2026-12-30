@@ -26,7 +26,7 @@ export function PrefsButtons({ theme: withTheme }: { theme?: boolean }) {
   return (
     <div className="menu prefs" role="group" aria-label={t(withTheme ? "المظهر واللغة" : "اللغة")}>
       {withTheme && <button className="theme" disabled={busy} aria-pressed={theme === "dark"} onClick={() => save("theme", theme === "dark" ? "light" : "dark")}><Icon name={theme === "dark" ? "sun" : "moon"} /><span>{t("الوضع الغامق")}</span></button>}
-      <button disabled={busy} lang={other} onClick={() => save("lang", other)}><Icon name="globe" />{other === "en" ? "English" : "العربية"}</button>
+      <button className="lang" disabled={busy} title={other === "en" ? "English" : "العربية"} onClick={() => save("lang", other)}><Icon name="globe" />{other.toUpperCase()}</button>
     </div>
   );
 }

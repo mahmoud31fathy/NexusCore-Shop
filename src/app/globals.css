@@ -85,6 +85,10 @@ svg { display: block; flex: none; }
 .home-top, .home-search { display: flex; align-items: center; gap: 10px; }
 .round { position: relative; width: 46px; height: 46px; flex: none; display: grid; place-items: center; border: 1px solid var(--rule); border-radius: 50%; }
 .avatar { background: var(--tile); color: var(--link); }
+.home-top .prefs { display: flex; gap: 8px; }
+:is(.home-top, .nav) .prefs button { width: 44px; min-height: 44px; padding: 0; justify-content: center; border: 1px solid var(--rule); border-radius: 50%; box-shadow: none; font-size: var(--caption); }
+:is(.home-top, .nav, .office-bar) .theme span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+:is(.home-top, .nav, .office-bar) .lang svg { display: none; }
 .dot { position: absolute; top: 10px; right: 11px; width: 10px; height: 10px; border: 2px solid var(--bg); border-radius: 50%; background: var(--red); }
 .address { flex: 1; min-height: 44px; display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
 .address b { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -271,9 +275,7 @@ svg { display: block; flex: none; }
 .office-bar h1 { flex: 1; font-size: var(--body); font-weight: 600; }
 .office-bar .prefs { margin: 0; display: flex; gap: 8px; }
 .office-bar button { min-height: 44px; padding: 0 12px; border: 1px solid var(--rule); border-radius: 10px; font-size: var(--caption); font-weight: 500; }
-.office-bar .theme span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .office-bar .out { flex: none; }
-@media (max-width: 899px) { .office-bar [lang] svg { display: none; } }
 .office-bar nav { max-width: 1440px; margin: 0 auto; padding: 0 8px; display: flex; }
 .office-bar nav a { min-height: 44px; padding: 0 12px; display: flex; align-items: center; border-bottom: 3px solid transparent; color: var(--soft); font-weight: 500; }
 .office-bar nav a[aria-current] { border-color: var(--link); color: var(--link); }
@@ -401,11 +403,10 @@ svg { display: block; flex: none; }
   .nav nav { margin-inline-start: auto; }
   .nav nav svg { display: none; }
   .nav .prefs { margin-inline-start: 28px; display: flex; gap: 8px; }
-  .nav .prefs > * { min-height: 44px; border-radius: 22px; }
   .badge { position: static; margin-inline-start: 6px; }
   .nav nav a { flex-direction: row; }
   .home { gap: 18px; }
-  .home-top .round { display: none; }
+  .home-top :is(.round, .prefs) { display: none; }
   .address { justify-content: flex-start; flex-direction: row-reverse; }
   .banner { padding: 32px 40px; gap: 40px; }
   .banner-text { font-size: var(--body); }
