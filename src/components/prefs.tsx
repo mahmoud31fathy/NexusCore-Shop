@@ -1,0 +1,32 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { createContext, useContext, useMemo, useTransition } from "react";
+import { translator, type Prefs } from "@/lib/i18n";
+import { Icon } from "./art";
+
+const Context = createContext<Prefs>({ lang: "ar", theme: "light" });
+export const PrefsProvider = Context.Provider;
+export function useT() {
+  const { lang } = useContext(Context);
+  return useMemo(() => translator(lang), [lang]);
+}
+
+/** The dark theme and language buttons. */
+export function PrefsButtons() {
+  const { lang, theme } = useContext(Context);
+  const t = useT();
+  const router = useRouter();
+  const [busy, start] = useTransition();
+  const save = (name: keyof Prefs, value: string) => {
+    document.cookie = `${name}=${value}; path=/; max-age=31536000; samesite=lax`;
+    start(() => router.refresh());
+  };
+  const other = lang === "ar" ? "en" : "ar";
+  return (
+    <div className="menu prefs" role="group" aria-label={t("المظهر واللغة")}>
+      <button className="theme" disabled={busy} aria-pressed={theme === "dark"} onClick={() => save("theme", theme === "dark" ? "light" : "dark")}><Icon name={theme === "dark" ? "sun" : "moon"} /><span>{t("الوضع الغامق")}</span></button>
+      <button disabled={busy} lang={other} onClick={() => save("lang", other)}><Icon name="globe" />{other === "en" ? "English" : "العربية"}</button>
+    </div>
+  );
+}

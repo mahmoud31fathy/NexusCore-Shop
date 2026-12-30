@@ -1,0 +1,141 @@
+"use client";
+
+import { useRouter, useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useState } from "react";
+import { useT } from "@/components/prefs";
+import { Logo } from "@/components/logo";
+import { offline } from "@/components/office";
+import { Money } from "@/components/ui";
+import { stores } from "@/lib/catalog";
+import type { ServerOrder } from "@/lib/orders";
+import { toDigits } from "@/lib/profile";
+import { stopStatuses, type StopStatus } from "@/lib/tracking";
+import { minutesCount } from "@/lib/words";
+
+type Job = Omit<ServerOrder, "code">;
+
+const words: Record<StopStatus, string> = { placed: "طلب جديد", preparing: "بيتجهّز", ready: "جاهز ومستني المندوب", picked_up: "مع المندوب", delivered: "اتسلّم" };
+const next: Partial<Record<StopStatus, { status: StopStatus; label: string }>> = {
+  placed: { status: "preparing", label: "ابدأ التجهيز" },
+  preparing: { status: "ready", label: "الطلب جاهز" },
+  ready: { status: "picked_up", label: "استلمته من المحل" },
+};
+const problems: Record<string, string> = { wrong_code: "الكود مش صحيح. اسأل العميل عنه تاني.", too_late: "حالة الطلب اتغيرت. راجعها قبل ما تكمّل." };
+
+/** One shop sees its own part of each order. Riders see whole orders, with the customer and the cash. */
+export function StaffOrders() {
+  const t = useT();
+  const router = useRouter();
+  // The choice stays in the address, so each shop can save its own link.
+  const shop = useSearchParams().get("shop") ?? "";
+  const [jobs, setJobs] = useState<Job[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [now, setNow] = useState(0);
+
+  const refresh = useCallback(async () => {
+    const response = await fetch("/api/staff/orders").catch(() => null);
+    if (response?.status === 404) return router.refresh();
+    const body = response?.ok ? ((await response.json().catch(() => null)) as { orders: Job[] } | null) : null;
+    setFailed(!body);
+    if (!body) return;
+    setNow(Date.now());
+    setJobs(body.orders);
+  }, [router]);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the state is set after the server answers
+    refresh();
+    const id = setInterval(() => document.hidden || refresh(), 5000);
+    const back = () => document.hidden || refresh();
+    document.addEventListener("visibilitychange", back);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", back);
+    };
+  }, [refresh]);
+
+  const shown = jobs?.filter((job) => !shop || ["placed", "preparing", "ready"].includes(job.stops[shop]));
+  return (
+    <>
+      <div className="desk">
+        <label className="field">
+          <span>{t("اعرض طلبات")}</span>
+          <select value={shop} onChange={(e) => window.history.replaceState(null, "", e.target.value ? `?shop=${e.target.value}` : "/staff")}>
+            <option value="">{t("كل المحلات (للمندوب)")}</option>
+            {stores.map((s) => <option key={s.id} value={s.id}>{t(s.name)}</option>)}
+          </select>
+        </label>
+        {shown && <p className="tally" role="status"><b>{shown.length}</b> {t("طلب شغّال")}</p>}
+      </div>
+      {failed && <p className="error" role="alert">{t(offline)}</p>}
+      {shown?.length === 0 && <p className="sheet pick">{t("مفيش طلبات دلوقتي. أي طلب جديد هيظهر هنا لوحده.")}</p>}
+      <div className="jobs">{shown?.map((job) => <JobCard key={job.id} job={job} shop={shop} now={now} refresh={refresh} />)}</div>
+    </>
+  );
+}
+
+function JobCard({ job, shop, now, refresh }: { job: Job; shop: string; now: number; refresh: () => Promise<void> }) {
+  const t = useT();
+  const [busy, setBusy] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const [problem, setProblem] = useState("");
+
+  /** Sends the changes one after the other and stops at the first the server refuses. */
+  async function send(...changes: { storeId?: string; status: string; code?: string }[]) {
+    setBusy(true);
+    setProblem("");
+    for (const change of changes) {
+      const response = await fetch(`/api/staff/orders/${job.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(change) }).catch(() => null);
+      if (response?.ok) continue;
+      const { error } = ((await response?.json().catch(() => null)) ?? {}) as { error?: string };
+      setProblem(problems[error ?? ""] ?? offline);
+      break;
+    }
+    await refresh();
+    setBusy(false);
+  }
+
+  const waited = Math.floor((now - job.placedAt) / 60000);
+  return (
+    <article className="job sheet" aria-label={t("الطلب {0}", job.id)}>
+      <div className="between">
+        <h2>{t("الطلب {0}", job.id)}</h2>
+        <time dateTime={new Date(job.placedAt).toISOString()}>{new Date(job.placedAt).toLocaleTimeString(t.lang === "en" ? "en-GB" : "ar-EG-u-nu-latn", { hour: "numeric", minute: "2-digit" })}{waited > 0 && <> • {t("بقاله {0}", minutesCount(waited, t.lang))}</>}</time>
+      </div>
+      {!shop && <div className="who"><div><b>{job.profile.name}</b><p>{t(job.profile.address)}</p></div><a className="btn quiet" href={`tel:${job.profile.phone}`} aria-label={t("اتصل بـ {0}", job.profile.phone)}><bdi dir="ltr">{job.profile.phone}</bdi></a></div>}
+      {(shop ? [[shop]] : job.pricing.trips).map((trip) => {
+        const left = trip.filter((id) => job.stops[id] !== "delivered");
+        const cash = job.pricing.subOrders.filter((s) => trip.includes(s.storeId)).reduce((sum, s) => sum + s.total, 0);
+        return (
+          <section key={trip.join()} className="panel">
+            {trip.map((id) => {
+              const status = job.stops[id];
+              const step = shop && status === "ready" ? undefined : next[status];
+              return (
+                <div key={id} className="part">
+                  <div className="part-head"><Logo id={id} /><h3 className="grow">{t(job.shops[id])}</h3><span className={`pill ${status}`}>{t(words[status])}</span></div>
+                  <div className="steps" aria-hidden="true">{stopStatuses.slice(1).map((s, i) => <i key={s} className={stopStatuses.indexOf(status) > i ? "on" : ""} />)}</div>
+                  <ul>{job.lines.filter((l) => l.storeId === id).map((l) => <li key={l.productId}><bdi>{l.qty} ×</bdi> {t(l.name)}</li>)}</ul>
+                  {step && <button className={status === "placed" || shop ? "btn" : "btn quiet"} disabled={busy} onClick={() => send({ storeId: id, status: step.status })}>{t(step.label)}</button>}
+                </div>
+              );
+            })}
+            {!shop && left.length > 0 && <div className="cash"><span>{t("اطلب من العميل كاش")}</span><Money minor={cash} /></div>}
+            {!shop && left.length > 0 && left.every((id) => job.stops[id] === "picked_up") && (
+              <form className="promo" onSubmit={(e) => { e.preventDefault(); const code = toDigits(new FormData(e.currentTarget).get("code")); send(...left.map((storeId) => ({ storeId, status: "delivered", code }))); }}>
+                <label className="field"><span>{t("كود الاستلام من العميل")}</span><input name="code" inputMode="numeric" autoComplete="off" maxLength={4} required dir="ltr" /></label>
+                <button className="btn" disabled={busy}>{t("سلّمته")}</button>
+              </form>
+            )}
+          </section>
+        );
+      })}
+      {problem && <p className="error" role="alert">{t(problem)}</p>}
+      {!shop && (asking ? (
+        <div className="panel" role="group" aria-label={t("تأكيد الإلغاء")}>
+          <b>{t("تلغي الطلب كله؟")}</b>
+          <div className="pair"><button className="btn danger" disabled={busy} onClick={() => send({ status: "cancelled" })}>{t("ألغي الطلب")}</button><button className="btn quiet" onClick={() => setAsking(false)}>{t("سيبه")}</button></div>
+        </div>
+      ) : <button className="link" onClick={() => setAsking(true)}>{t("إلغاء الطلب")}</button>)}
+    </article>
+  );
+}

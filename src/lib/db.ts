@@ -1,0 +1,82 @@
+import { attachDatabasePool } from "@vercel/functions";
+import { Pool } from "pg";
+import { cache } from "react";
+import { load, type Catalog, type Product, type Store } from "./catalog.ts";
+import * as samples from "./samples.ts";
+import { supabaseCa } from "./supabase-ca.ts";
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- rows have the columns their query names
+type Query = (text: string, values?: unknown[]) => Promise<{ rows: any[] }>;
+export type Db = {
+  query: Query;
+  /** Runs all of `work` or none of it. */
+  transaction<T>(work: (query: Query) => Promise<T>): Promise<T>;
+};
+
+export function connect(url: string) {
+  const pool = new Pool({ connectionString: url, max: 3, connectionTimeoutMillis: 10_000, ssl: /\.supabase\.com?[:/]/.test(url) ? { ca: supabaseCa } : undefined });
+  // Without this, a connection lost while idle would stop the whole server.
+  pool.on("error", (error) => console.error("database connection lost:", error.message));
+  // On Vercel, closes idle connections before the server sleeps. Elsewhere it does nothing.
+  attachDatabasePool(pool);
+  const db: Db = {
+    query: (text, values) => pool.query(text, values),
+    async transaction(work) {
+      const client = await pool.connect();
+      let broken: Error | undefined;
+      try {
+        await client.query("begin");
+        const result = await work((text, values) => client.query(text, values));
+        await client.query("commit");
+        return result;
+      } catch (error) {
+        await client.query("rollback").catch((e: Error) => (broken = e));
+        throw error;
+      } finally {
+        client.release(broken);
+      }
+    },
+  };
+  return { ...db, close: () => pool.end() };
+}
+
+let shared: Db | undefined;
+export function database(): Db {
+  const url = process.env.DATABASE_URL;
+  if (!url) throw new Error("DATABASE_URL is missing. Put the Supabase connection string in .env.local, see README.md.");
+  return (shared ??= connect(url));
+}
+
+/** Fills an empty shop list with the samples. After that the database is what counts. */
+export const addSamples = (db: Db) =>
+  db.transaction(async (query) => {
+    if ((await query("select 1 from stores limit 1")).rows.length) return false;
+    for (const s of samples.stores)
+      await query("insert into stores (id, name, kind, category_id, min_minutes, max_minutes, rating, hot, lat, lng, featured, featured_by) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)", [
+        s.id, s.name, s.kind, s.categoryId, ...s.minutes, s.rating, s.hot, s.location.lat, s.location.lng, s.featured, s.featuredBy,
+      ]);
+    for (const p of samples.products) await query("insert into products (id, store_id, name, about, price_minor, art) values ($1,$2,$3,$4,$5,$6)", [p.id, p.storeId, p.name, p.about, p.priceMinor, p.art]);
+    return true;
+  });
+
+/** Every shop that has something to sell, or with `all`, hidden and empty ones too. */
+export async function readCatalog(query: Query, all = false): Promise<Catalog> {
+  const products: Product[] = (await query('select id, store_id as "storeId", name, about, price_minor as "priceMinor", art, available from products where available or $1 order by position', [all])).rows;
+  const stores = (await query("select * from stores where available or $1 order by position", [all])).rows.flatMap((row): Store[] => {
+    const own = products.filter((p) => p.storeId === row.id).map((p) => p.id);
+    if (!own.length && !all) return [];
+    const featured = (row.featured as string[]).filter((id) => own.includes(id));
+    return [{
+      id: row.id, name: row.name, kind: row.kind, categoryId: row.category_id, minutes: [row.min_minutes, row.max_minutes], rating: row.rating, hot: row.hot,
+      location: { lat: row.lat, lng: row.lng }, featured: featured.length || all ? featured : own.slice(0, 3), featuredBy: row.featured_by, available: row.available,
+    }];
+  });
+  return { stores, products };
+}
+
+/** Gives a server page the shops and products as they are now, read once per visit. */
+export const loadCatalog = cache(async () => {
+  const catalog = { ...(await readCatalog(database().query)), demo: !process.env.STAFF_KEY };
+  load(catalog);
+  return catalog;
+});
