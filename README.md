@@ -69,4 +69,4 @@ You need Node 22.18 or newer and a Supabase project.
 
 ## Not included yet
 
-Payment is cash on delivery. Online payment, discount codes, wallet and points are not on the server yet, and the shops and prices are samples.
+Payment is cash on delivery. Online payment, discount codes, wallet and points are not on the server yet, and the shops, prices and starting star ratings are samples.
