@@ -240,10 +240,12 @@ svg { display: block; flex: none; }
 .field input[aria-invalid="true"] { border-color: var(--red); }
 .password { position: relative; }
 .password > label { font-weight: 500; }
-.password input { padding-inline-end: 84px; }
+.password input { padding-inline-end: 52px; }
 /* The box stays left to right for Arabic pages too, so the room for the button follows the page. */
-[dir="rtl"] .password input { padding-inline: 14px; padding-left: 84px; }
-.password .link { position: absolute; inset-inline-end: 6px; bottom: 3px; font-size: var(--caption); }
+[dir="rtl"] .password input { padding-inline: 14px; padding-left: 52px; }
+/* Edge draws an eye of its own. */
+.password input::-ms-reveal { display: none; }
+.password .link { position: absolute; inset-inline-end: 4px; bottom: 3px; display: inline-flex; align-items: center; justify-content: center; width: 44px; padding: 0; color: var(--soft); }
 [dir] .field input.code { text-align: center; font-size: var(--heading); font-weight: 600; letter-spacing: .3em; }
 .auth { max-width: 420px; gap: 18px; }
 .auth > img { align-self: center; }
@@ -327,6 +329,7 @@ svg { display: block; flex: none; }
 .sheet > .soft { font-size: var(--caption); }
 .sign-in { width: 100%; max-width: 400px; margin: 8vh auto; padding: 28px 24px; }
 .sign-in .soft { font-size: var(--caption); }
+.sign-in .password .link { bottom: 1px; }
 .pick { padding: 48px 20px; align-items: center; text-align: center; color: var(--soft); }
 .field select { line-height: 24px; }
 .pill { flex: none; padding: 1px 8px; display: inline-flex; align-items: center; gap: 6px; border-radius: 6px; background: var(--tile); font-size: var(--caption); font-weight: 600; --dot: var(--link); }

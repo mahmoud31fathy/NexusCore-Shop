@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { checkEmail, checkPassword } from "@/lib/profile";
+import { Icon } from "./art";
 import { useT } from "./prefs";
 
 export const offline = "مفيش اتصال بالسيرفر. اتأكد من النت وجرّب تاني.";
@@ -32,7 +33,7 @@ export function PasswordField({ isNew, invalid }: { isNew?: boolean; invalid: bo
     <div className="field password">
       <label htmlFor="password">{t(isNew ? "كلمة السر (8 حروف أو أكتر)" : "كلمة السر")}</label>
       <input id="password" name="password" type={shown ? "text" : "password"} autoComplete={isNew ? "new-password" : "current-password"} maxLength={72} dir="ltr" required aria-invalid={invalid} aria-describedby="form-error" />
-      <button type="button" className="link" aria-pressed={shown} onClick={() => setShown(!shown)}>{t(shown ? "اخفيها" : "اظهرها")}</button>
+      <button type="button" className="link" aria-label={t(shown ? "اخفي كلمة السر" : "اظهر كلمة السر")} onClick={() => setShown(!shown)}><Icon name={shown ? "eyeOff" : "eye"} /></button>
     </div>
   );
 }
