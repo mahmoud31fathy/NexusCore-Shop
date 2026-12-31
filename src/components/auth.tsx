@@ -152,7 +152,8 @@ export function ConfirmLink() {
     setBusy(false);
     if (!error) return enter();
     if (error === "need_password") { setAddress(link.current!.email); return setState("password"); }
-    if (error === "wrong_code") return setState("failed");
+    // The password was checked here, so a bad request means a damaged or missing link.
+    if (error === "wrong_code" || error === "bad_request") return setState("failed");
     setProblem(problems[error] ?? offline);
   }
   useEffect(() => {
@@ -173,7 +174,7 @@ export function ConfirmLink() {
   if (state === "failed")
     return (
       <div className="panel">
-        <p>{t("اللينك ده اتستخدم قبل كده أو وقته خلص.")}</p>
+        <p>{t("اللينك ده ناقص، أو اتستخدم قبل كده، أو وقته خلص.")}</p>
         <Link className="btn" href="/login">{t("سجّل دخولك")}</Link>
         <Link className="link center" href="/forgot">{t("ابعت لينك جديد")}</Link>
       </div>

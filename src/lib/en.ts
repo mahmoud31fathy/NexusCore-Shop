@@ -122,7 +122,7 @@ export const en: Record<string, string> = {
   "احفظ كلمة السر الجديدة": "Save new password",
   "رجوع لتسجيل الدخول": "Back to sign in",
   "عندك حساب؟ سجّل دخولك": "Have an account? Sign in",
-  "اللينك ده اتستخدم قبل كده أو وقته خلص.": "This link was already used or has expired.",
+  "اللينك ده ناقص، أو اتستخدم قبل كده، أو وقته خلص.": "This link is incomplete, was already used, or has expired.",
   "ابعت لينك جديد": "Send a new link",
   "فاضل خطوة: اختار كلمة سر لحساب {0}.": "One step left: choose a password for {0}.",
   "ثانية واحدة، بنأكد إيميلك..": "One second, confirming your email..",

@@ -90,12 +90,13 @@ export function StoreFacts({ store }: { store: Store }) {
   return <p className="facts"><span><bdi>{t("{0} دقيقة", store.minutes.join("-"))}</bdi></span><Rating value={store.rating} count={store.ratings} /></p>;
 }
 
-export function Empty({ title, text, href = "/", action, children }: { title: string; text: string; href?: string; action?: string; children?: ReactNode }) {
+export function Empty({ title, text, href = "/", action, main, children }: { title: string; text: string; /** The message is the page itself, with no top bar above it. */ main?: boolean; href?: string; action?: string; children?: ReactNode }) {
   const t = useT();
+  const Title = main ? "h1" : "h2";
   return (
     <div className="empty">
       {children ?? <Line stops={["reef", "hoda", "zawya"]} />}
-      <h2>{title}</h2>
+      <Title>{title}</Title>
       <p>{text}</p>
       <Link className="btn" href={href}>{action ?? t("روح للرئيسية")}</Link>
     </div>
