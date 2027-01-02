@@ -292,3 +292,24 @@ test("a day's sales per shop and cash per rider count only what was handed over 
   assert.deepEqual((await book.sales("2027-01-11")).riders, [{ name: null, orders: 1, cash: 15750 }]);
   assert.deepEqual(await book.sales("2027-01-12"), { day: "2027-01-12", shops: [], riders: [] });
 });
+
+test("analytics count the orders placed in the period, by Cairo's days and hours, and money only once delivered", async () => {
+  const { book, time } = await setup();
+  const at = (moment: string) => (time.now = Date.parse(moment));
+  const order = async (who: string, requestId: string, phone: string) => placed(await book.place(who, { ...body, requestId, cart: { kofta: 2 }, total: 28500, profile: { ...profile, phone } }));
+  at("2027-01-03T21:30:00Z"); // 23:30 on the 3rd in Cairo, eight days before the 10th counting both
+  await deliver(book, (await order("a", "request_1", "01000000001")).id, "reef", (await book.list("a"))[0].code);
+  at("2027-01-03T22:30:00Z"); // half past midnight on the 4th
+  await deliver(book, (await order("b", "request_2", "01000000002")).id, "reef", (await book.list("b"))[0].code);
+  at("2027-01-10T10:00:00Z");
+  await book.cancel("c", (await order("c", "request_3", "01000000003")).id);
+  await order("d", "request_4", "01000000004");
+  const week = await book.analytics(7);
+  assert.deepEqual([week.daily.length, week.daily[0], week.daily[6]], [7, { day: "2027-01-04", sales: 28500 }, { day: "2027-01-10", sales: 0 }]);
+  assert.deepEqual([week.hours[0], week.hours[12], week.hours.length], [1, 2, 24]);
+  assert.deepEqual([week.delivered, week.cancelled], [1, 1]);
+  assert.deepEqual(week.shops.map((s) => [s.id, s.items]), [["reef", 25000]]);
+  assert.deepEqual(week.products.map((p) => [p.id, p.sold]), [["kofta", 2]]);
+  const month = await book.analytics(30);
+  assert.deepEqual([month.daily.length, month.delivered, month.hours[23], month.products[0].sold], [30, 2, 1, 4]);
+});

@@ -256,6 +256,27 @@ export function orderBook(db: Db, demo: boolean, clock = Date.now) {
       return { day: date, shops: shops.rows, riders: riders.rows };
     },
 
+    /** For admins: how the orders placed in the last `days` days went, today included, in Cairo time. Money counts only delivered orders. */
+    async analytics(days: 7 | 30) {
+      const date = (at: number) => new Date(at).toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" });
+      const today = date(clock());
+      const first = new Date(Date.parse(today) - (days - 1) * 86400_000).toISOString().slice(0, 10);
+      const placed = "(o.placed_at at time zone 'Africa/Cairo')";
+      const within = `${placed}::date between $1::date and $2::date`;
+      const ask = async <T>(sql: string) => (await db.query(sql, [first, today])).rows as T[];
+      const [daily, busy, [ended], shops, products] = await Promise.all([
+        ask<{ day: string; sales: number }>(`select to_char(d, 'YYYY-MM-DD') as day, coalesce(sum((o.pricing->'totals'->>'total')::int) filter (where o.status = 'delivered'), 0)::float8 as sales
+          from generate_series($1::date, $2::date, interval '1 day') d left join orders o on ${placed}::date = d::date group by d order by d`),
+        ask<{ hour: number; orders: number }>(`select extract(hour from ${placed})::int as hour, count(*)::int as orders from orders o where ${within} group by 1`),
+        ask<{ delivered: number; cancelled: number }>(`select count(*) filter (where status = 'delivered')::int as delivered, count(*) filter (where status = 'cancelled')::int as cancelled from orders o where ${within}`),
+        ask<{ id: string; name: string; items: number }>(`select s.id, s.name, sum((part->>'items')::int)::float8 as items from orders o cross join lateral jsonb_array_elements(o.pricing->'subOrders') part join stores s on s.id = part->>'storeId'
+          where o.status = 'delivered' and ${within} group by s.id, s.name order by items desc, s.id limit 5`),
+        ask<{ id: string; name: string; sold: number }>(`select l.product_id as id, max(l.name) as name, sum(l.qty)::int as sold from orders o join order_lines l on l.order_id = o.id
+          where o.status = 'delivered' and not l.gone and ${within} group by l.product_id order by sold desc, l.product_id limit 10`),
+      ]);
+      return { daily, hours: Array.from({ length: 24 }, (_, hour) => busy.find((b) => b.hour === hour)?.orders ?? 0), ...ended, shops, products };
+    },
+
     /** For admins: finished orders, newest first, 50 at a time. With `text`, any order with that number, phone or customer name. `day` is a date in Cairo, `before` the last order already shown. */
     async past({ text = "", day = "", before = "" }: { text?: string; day?: string; before?: string }): Promise<{ orders: Job[]; more: boolean }> {
       const typed = toDigits(text.replaceAll("\0", "")).slice(0, 60);
