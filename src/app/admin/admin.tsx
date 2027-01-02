@@ -10,13 +10,21 @@ import { useT } from "@/components/prefs";
 import { Money } from "@/components/ui";
 import { type Area, categories, type Product, type Store } from "@/lib/catalog";
 import type { StoreKey } from "@/lib/merchant";
+import { find } from "@/lib/search";
 import { checkProduct, checkStore, lengths } from "@/lib/shop-form";
 import { clock } from "@/lib/words";
 
 export function Admin({ stores, products, areas, keys, shop }: { stores: Store[]; products: Product[]; areas: Area[]; keys: StoreKey[]; shop: string }) {
   const t = useT();
   const store = stores.find((s) => s.id === shop);
-  const own = products.filter((p) => p.storeId === shop);
+  const [wanted, setWanted] = useState("");
+  const q = wanted.trim();
+  const found = find(q, { stores, products }, (s) => categories.find((c) => c.id === s.categoryId)?.name ?? "");
+  const hits = q ? products.filter((p) => found.products.includes(p) || p.sku?.toLowerCase() === q.toLowerCase()) : [];
+  const listed = q ? stores.filter((s) => found.stores.includes(s) || hits.some((p) => p.storeId === s.id)) : stores;
+  const all = products.filter((p) => p.storeId === shop);
+  const matching = hits.filter((p) => p.storeId === shop);
+  const own = matching.length ? matching : all;
   const open = !!store || shop === "new";
   const figures = [
     ["متاجر ظاهرة للعملاء", stores.filter((s) => s.available).length],
@@ -32,8 +40,10 @@ export function Admin({ stores, products, areas, keys, shop }: { stores: Store[]
     <div className={open ? "admin open" : "admin"}>
       <nav className="sheet shop-list" aria-label={t("المتاجر")}>
         <Link className="btn" href="/admin?shop=new"><Icon name="plus" size={18} weight={2.6} />{t("متجر جديد")}</Link>
+        <label className="field"><span>{t("ابحث عن متجر أو صنف")}</span><input type="search" value={wanted} onChange={(e) => setWanted(e.target.value)} autoComplete="off" maxLength={60} /></label>
+        {!listed.length && <p className="soft">{t("لا توجد نتائج مطابقة.")}</p>}
         {categories.map((c) => {
-          const shops = stores.filter((s) => s.categoryId === c.id);
+          const shops = listed.filter((s) => s.categoryId === c.id);
           return shops.length > 0 && (
             <section key={c.id}>
               <h2>{t(c.name)}</h2>
@@ -49,7 +59,7 @@ export function Admin({ stores, products, areas, keys, shop }: { stores: Store[]
           <StoreForm store={store} areas={areas} />
           {store && (
             <section className="sheet">
-              <div className="between"><h2>{t("الأصناف")}</h2><span className="soft">{t("{0} صنف", own.length)}</span></div>
+              <div className="between"><h2>{t("الأصناف")}</h2>{own.length < all.length ? <button className="link" onClick={() => setWanted("")}>{t("عرض كل الأصناف")}</button> : <span className="soft">{t("{0} صنف", all.length)}</span>}</div>
               <ProductRow key="new" storeId={store.id} products={products}><span className="thumb"><Icon name="plus" weight={2.4} /></span><b className="grow">{t("إضافة صنف جديد")}</b></ProductRow>
               {own.map((p) => (
                 <ProductRow key={p.id} storeId={store.id} product={p} featured={store.featured.includes(p.id)} products={products}>
@@ -158,10 +168,11 @@ function StoreForm({ store, areas }: { store?: Store; areas: Area[] }) {
 /** A closed line that opens into the product's fields. */
 function ProductRow({ storeId, product, featured = false, products, children }: { storeId: string; product?: Product; featured?: boolean; products: Product[]; children: ReactNode }) {
   const t = useT();
+  const [art, setArt] = useState(product?.art ?? artNames[0]);
   return (
     <details className="item">
       <summary>{children}{product && <Icon name="sliders" size={18} />}</summary>
-      <SaveForm url="/api/admin/products" check={checkProduct} extra={{ id: product?.id, storeId, stockWas: product?.stock }} label={product ? "حفظ الصنف" : "إضافة الصنف"} onSaved={(_, form) => { if (!product) { form.reset(); form.closest("details")!.open = false; } }}>
+      <SaveForm url="/api/admin/products" check={checkProduct} extra={{ id: product?.id, storeId, stockWas: product?.stock }} label={product ? "حفظ الصنف" : "إضافة الصنف"} onSaved={(_, form) => { if (!product) { form.reset(); setArt(artNames[0]); form.closest("details")!.open = false; } }}>
         {(errors) => (
           <>
             <div className="fields">
@@ -173,11 +184,13 @@ function ProductRow({ storeId, product, featured = false, products, children }: 
               <Field name="sku" label="كود الصنف لدى المتجر (اختياري)" errors={errors} defaultValue={product?.sku ?? undefined} maxLength={64} dir="ltr" />
             </div>
             <Field name="about" label="وصف قصير (اختياري)" errors={errors} defaultValue={product?.about} maxLength={lengths.about} />
-            <fieldset className="arts">
-              <legend>{t("الرسم")}</legend>
-              {/* A drawing has no name of its own, so it is called after a product that uses it. */}
-              {artNames.map((name, i) => <label key={name}><input type="radio" name="art" value={name} defaultChecked={product ? product.art === name : i === 0} aria-label={t(products.find((p) => p.art === name)?.name ?? name)} /><Art name={name} /></label>)}
-            </fieldset>
+            <details className="drawing">
+              <summary><span className="thumb"><Art name={art} /></span><span>{t("الرسم")}</span><span className="link">{t("تغيير")}</span></summary>
+              <fieldset className="arts" aria-label={t("الرسم")}>
+                {/* A drawing has no name of its own, so it is called after a product that uses it. */}
+                {artNames.map((name, i) => <label key={name}><input type="radio" name="art" value={name} defaultChecked={product ? product.art === name : i === 0} onChange={() => setArt(name)} aria-label={t(products.find((p) => p.art === name)?.name ?? name)} /><Art name={name} /></label>)}
+              </fieldset>
+            </details>
             <div className="checks"><Check name="available" label="متاح للبيع" on={product?.available ?? true} /><Check name="featured" label="يظهر في مقدمة المتجر" on={featured} /></div>
           </>
         )}

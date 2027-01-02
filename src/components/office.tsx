@@ -8,7 +8,7 @@ import { PrefsButtons, useT } from "./prefs";
 import { Wordmark } from "./wordmark";
 
 // The frame of the pages for people who work here: shops, riders and admins.
-const pages = [["/staff", "الطلبات"], ["/admin", "المتاجر"], ["/admin/team", "فريق العمل"]] as const;
+const pages = [["/admin/today", "نظرة عامة"], ["/staff", "الطلبات"], ["/admin/sales", "المبيعات"], ["/admin", "المتاجر"], ["/admin/team", "فريق العمل"]] as const;
 
 /** Admins move between all the pages, everyone else has one. */
 export function Office({ title, signedIn, admin, children }: { title: string; signedIn?: boolean; admin?: boolean; children: ReactNode }) {

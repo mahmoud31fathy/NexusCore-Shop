@@ -373,13 +373,14 @@ svg { display: block; flex: none; }
 .office-bar .prefs { margin: 0; display: flex; gap: 8px; }
 .office-bar button { min-height: 44px; padding: 0 12px; border: 1px solid var(--rule); border-radius: 10px; font-size: var(--caption); font-weight: 500; }
 .office-bar .out { flex: none; }
-.office-bar nav { max-width: 1440px; margin: 0 auto; padding: 0 8px; display: flex; }
+.office-bar nav { max-width: 1440px; margin: 0 auto; padding: 0 8px; display: flex; overflow-x: auto; scrollbar-width: none; }
+.office-bar nav a { white-space: nowrap; }
 .office-bar nav a { min-height: 44px; padding: 0 12px; display: flex; align-items: center; border-bottom: 3px solid transparent; color: var(--soft); font-weight: 500; }
 .office-bar nav a[aria-current] { border-color: var(--warm); color: var(--link); }
 .office { flex: 1; width: 100%; max-width: 1440px; margin: 0 auto; padding: 16px 16px 40px; display: flex; flex-direction: column; gap: 16px; }
 .office .btn { min-height: 46px; padding: 0 18px; border-radius: 10px; }
 .office .field > :is(span, label):first-child { font-size: var(--caption); color: var(--soft); }
-.office .field :is(input, select) { min-height: 46px; padding-block: 6px; border-color: var(--edge); border-radius: 10px; background-color: var(--bg); }
+.office .field :is(input, select) { height: 46px; min-height: 46px; padding-block: 6px; border-color: var(--edge); border-radius: 10px; background-color: var(--bg); }
 .office .field input[aria-invalid="true"] { border-color: var(--red); }
 .sheet { padding: 16px; display: flex; flex-direction: column; gap: 14px; border: 1px solid var(--rule); border-radius: 12px; background: var(--bg); }
 .sheet > .soft { font-size: var(--caption); }
@@ -392,10 +393,13 @@ svg { display: block; flex: none; }
 .pill::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--dot); }
 .pill.placed { background: var(--primary); color: var(--on-primary); --dot: var(--on-primary); }
 .pill.preparing { --dot: var(--star); background: color-mix(in srgb, var(--star) 18%, var(--bg)); }
+.pill.late, .pill.cancelled { --dot: var(--red); color: var(--red); background: color-mix(in srgb, var(--red) 10%, var(--bg)); }
+.job > .pill, .job summary > .pill { justify-self: start; align-self: start; }
 .pill.off { --dot: var(--soft); color: var(--soft); }
 /* Orders */
-.desk { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px 24px; }
+.desk { display: flex; flex-wrap: wrap; align-items: end; gap: 12px 24px; }
 .desk .field { flex: 0 1 360px; }
+.desk .tally { margin-inline-start: auto; }
 .tally b { font-size: var(--heading); font-weight: 700; color: var(--link); }
 .board { display: grid; gap: 16px; align-items: start; }
 .lane { display: grid; gap: 12px; }
@@ -433,13 +437,22 @@ fieldset.panel legend { padding: 0; margin-bottom: 8px; }
 .part li bdi { display: inline-block; min-width: 30px; font-weight: 700; color: var(--link); }
 .cash { padding: 10px 12px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 12px; border-radius: 10px; background: var(--tile); }
 .cash .money { font-size: var(--title); font-weight: 700; }
-.job > .link { align-self: start; color: var(--red); font-weight: 500; }
+.job summary { display: grid; gap: 4px; cursor: pointer; list-style: none; }
+.job summary::-webkit-details-marker { display: none; }
+.job summary h3 { text-decoration: underline; text-underline-offset: 4px; }
+.job[open] .glance { display: none; }
+.job summary .soft { font-size: var(--caption); }
+.job .inside { margin-top: 14px; display: flex; flex-direction: column; gap: 14px; }
+.job > .link, .inside > .link { align-self: start; color: var(--red); font-weight: 500; }
 .history { font-size: var(--caption); }
 .history summary { min-height: 44px; display: flex; align-items: center; color: var(--link); font-weight: 600; cursor: pointer; }
 .history li { padding: 4px 0; color: var(--soft); }
 .key { overflow-wrap: anywhere; user-select: all; }
 /* Team */
 .team { display: grid; gap: 16px; align-items: start; }
+/* No gap, or the empty place for a new password pushes the list down. */
+.team > .editor { gap: 0; }
+.team .editor > .error, .fresh { margin-bottom: 18px; }
 .member { padding: 10px 0; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; border-top: 1px solid var(--rule); }
 .member .logo { width: 42px; height: 42px; border-radius: 12px; }
 .member .grow { flex: 1 1 140px; overflow-wrap: anywhere; }
@@ -449,8 +462,23 @@ fieldset.panel legend { padding: 0; margin-bottom: 8px; }
 .fresh { border-color: var(--link); }
 .fresh code { padding: 12px; border-radius: 10px; background: var(--tile); font: 600 20px/1.5 ui-monospace, Consolas, monospace; text-align: center; user-select: all; }
 /* Admin */
+.find { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
+.find .field:first-child { flex: 1 1 240px; }
+.find .field:only-of-type { flex: 0 1 240px; }
+.old summary { flex-wrap: wrap; gap: 4px 12px; }
+.old .grow { flex: 1 1 160px; }
+.sheet.between { flex-direction: row; flex-wrap: wrap; }
+.old summary time { display: block; font-size: var(--caption); }
+.sales { display: grid; gap: 16px; align-items: start; }
+.sales table { width: 100%; border-collapse: collapse; }
+.sales :is(th, td) { padding: 10px 0; border-bottom: 1px solid var(--rule); text-align: start; }
+.sales :is(th, td):not(:first-child) { padding-inline-start: 12px; text-align: end; }
+.sales thead th { font-size: var(--caption); font-weight: 500; color: var(--soft); }
+.sales tbody th { font-weight: 500; }
+.sales tfoot :is(th, td) { border: 0; font-weight: 700; }
 .overview { display: none; gap: 16px; }
-.figures { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+.figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 16px; }
+.figures .alert dd { color: var(--red); }
 .figures .sheet { gap: 2px; }
 .figures dt { font-size: var(--caption); color: var(--soft); }
 .figures dd { font-size: var(--heading); font-weight: 700; }
@@ -476,6 +504,9 @@ fieldset.panel legend { padding: 0; margin-bottom: 8px; }
 .thumb { flex: none; width: 42px; height: 42px; display: grid; place-items: center; border-radius: 12px; background: var(--tile); color: var(--link); }
 .thumb svg:not([width]) { width: 80%; height: auto; }
 .tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.item .drawing summary { min-height: 46px; padding: 0; margin: 0; }
+.drawing[open] summary { margin-bottom: 8px; }
+.drawing .link { display: inline-flex; align-items: center; }
 .arts { margin: 0; padding: 0; border: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 8px; }
 .arts legend { margin-bottom: 6px; padding: 0; font-weight: 500; }
 .arts label { position: relative; aspect-ratio: 1; display: grid; place-items: center; border-radius: 12px; background: var(--tile); cursor: pointer; }
@@ -490,6 +521,7 @@ fieldset.panel legend { padding: 0; margin-bottom: 8px; }
   .lane { padding: 12px; border-radius: 14px; background: var(--tile); }
   .lane.idle { display: grid; }
   .admin, .team { grid-template-columns: 340px 1fr; }
+  .sales { grid-template-columns: 1fr 1fr; }
   .office-bar nav { padding: 0 12px; }
   .admin.open .shop-list { display: flex; }
   .overview { display: grid; }

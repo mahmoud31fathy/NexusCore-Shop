@@ -13,6 +13,8 @@ export const Money = ({ minor }: { minor: number }) => <span className="money"><
 
 /** The area and the address in one line. */
 export const placeOf = (t: ReturnType<typeof useT>, { area, address }: { area?: string; address: string }) => [t(areaName(area)), t(address)].filter(Boolean).join(t.lang === "ar" ? "، " : ", ");
+/** The same for server pages, which cannot call it. */
+export const Place = ({ profile }: { profile: { area?: string; address: string } }) => placeOf(useT(), profile);
 
 /** What it costs now, and before a discount. */
 export function Price({ product }: { product: Product }) {

@@ -1,7 +1,7 @@
 import { randomInt } from "node:crypto";
 import { type Db, readCatalog } from "./db.ts";
 import { pickupsOf, price, withoutItems, type Pricing } from "./engine.ts";
-import { checkProfile, type Profile } from "./profile.ts";
+import { checkProfile, type Profile, toDigits } from "./profile.ts";
 import type { Worker } from "./team.ts";
 import { cartToOrder, checkCart, markOrdered } from "./together.ts";
 import { canCancel, collected, demoSeconds, demoStatus, stopStatuses, type StopStatus } from "./tracking.ts";
@@ -38,7 +38,7 @@ export type ServerOrder = {
 /** One thing that happened to an order, and who did it. */
 export type OrderEvent = { at: number; role: string; name: string; what: string; store: string | null; detail: string | null };
 /** What people who work on orders get. The delivery code stays out: the customer says it at the door. */
-export type Job = Omit<ServerOrder, "code" | "profile" | "pricing" | "stars" | "basket"> & Partial<Pick<ServerOrder, "profile" | "pricing">> & { code?: undefined; basket?: undefined; /** For a shop, only when the customer asked to be called. */ phone?: string; /** Where it goes, also for riders who have not taken it yet. */ area?: string; /** This rider took it. */ mine?: boolean; /** For admins. */ history?: OrderEvent[] };
+export type Job = Omit<ServerOrder, "code" | "profile" | "pricing" | "stars" | "basket"> & Partial<Pick<ServerOrder, "profile" | "pricing">> & { code?: undefined; basket?: undefined; /** For a shop, only when the customer asked to be called. */ phone?: string; /** Where it goes, also for riders who have not taken it yet. */ area?: string; /** This rider took it. */ mine?: boolean; /** For admins. */ history?: OrderEvent[]; /** Still not delivered after the slowest shop's longest time. */ late?: boolean };
 export type Failure = "bad_request" | "prices_changed" | "not_found" | "too_late" | "wrong_code" | "last_item" | "too_early" | "closed" | "out_of_stock" | "sign_in" | "too_many";
 type Result = { order: ServerOrder } | { error: Failure };
 type Row = {
@@ -48,6 +48,8 @@ type Row = {
 };
 type Query = Db["query"];
 
+/** A typed date as Postgres takes it, or null when it is not one. */
+const dateOf = (day: string) => (/^20\d\d-\d\d-\d\d$/.test(day) && new Date(day).getTime() ? new Date(day).toISOString().slice(0, 10) : null);
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
 /** An order with its shops and products in one trip to the database. */
@@ -113,6 +115,11 @@ export function orderBook(db: Db, demo: boolean, clock = Date.now) {
       profile: { name: row.name, phone: row.phone, area: row.area_id ?? "", address: row.address },
       minutes: Math.max(1, Math.ceil(demo ? (1 - elapsed / demoSeconds(row.pricing.trips)) * row.longest : row.longest - elapsed / 60)),
     };
+  }
+  /** Adds who did what, for admins. */
+  async function withHistory(jobs: Job[]): Promise<Job[]> {
+    const events = (await db.query("select e.*, s.name as store from order_events e left join stores s on s.id = e.store_id where order_id = any($1) order by e.id", [jobs.map((j) => Number(j.id))])).rows;
+    return jobs.map((job) => ({ ...job, history: events.filter((e) => String(e.order_id) === job.id).map((e): OrderEvent => ({ at: e.at.getTime(), role: e.role, name: e.name, what: e.what, store: e.store, detail: e.detail })) }));
   }
   const reread = async (query: Query, id: number): Promise<Result> => ({ order: view((await query(`${select} where o.id = $1`, [id])).rows[0]) });
   /** Locks the order, so two changes at the same moment happen one after the other. */
@@ -219,10 +226,47 @@ export function orderBook(db: Db, demo: boolean, clock = Date.now) {
       const rows = ((await db.query(`${select} where o.status = 'active' order by o.id`)).rows as Row[]).filter((row) =>
         worker.role === "shop" ? ["placed", "preparing", "ready"].includes(row.stops[worker.storeId]) : worker.role === "admin" || row.rider === null || String(row.rider) === worker.id,
       );
-      const jobs = rows.map((row) => seenBy(worker, view(row), row.rider === null ? null : String(row.rider)));
-      if (worker.role !== "admin") return jobs;
-      const events = (await db.query("select e.*, s.name as store from order_events e left join stores s on s.id = e.store_id where order_id = any($1) order by e.id", [rows.map((r) => r.id)])).rows;
-      return jobs.map((job) => ({ ...job, history: events.filter((e) => String(e.order_id) === job.id).map((e): OrderEvent => ({ at: e.at.getTime(), role: e.role, name: e.name, what: e.what, store: e.store, detail: e.detail })) }));
+      const jobs = rows.map((row) => ({ ...seenBy(worker, view(row), row.rider === null ? null : String(row.rider)), late: clock() - row.placed_at.getTime() > row.longest * 60000 }));
+      return worker.role === "admin" ? withHistory(jobs) : jobs;
+    },
+
+    /** For admins: the orders placed since midnight in Cairo. `sales` is what customers paid for the delivered ones. */
+    async today(): Promise<{ orders: number; delivered: number; cancelled: number; sales: number }> {
+      // shortcut: reads every order's date, add an index on placed_at past about 100,000 orders.
+      return (await db.query(
+        `select count(*)::int as orders, count(*) filter (where status = 'delivered')::int as delivered, count(*) filter (where status = 'cancelled')::int as cancelled,
+         coalesce(sum((pricing->'totals'->>'total')::int) filter (where status = 'delivered'), 0)::float8 as sales
+         from orders where placed_at >= date_trunc('day', $1::timestamptz, 'Africa/Cairo')`,
+        [new Date(clock())],
+      )).rows[0];
+    },
+
+    /** For admins: what was handed over on one day in Cairo, today without a `day`. A shop's `items` leave out delivery and service, a rider's `cash` is all the customers paid. Without a name, an admin delivered it. */
+    async sales(day = ""): Promise<{ day: string; shops: { id: string; name: string; orders: number; items: number }[]; riders: { name: string | null; orders: number; cash: number }[] }> {
+      const date = dateOf(day) ?? new Date(clock()).toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" });
+      // shortcut: reads every delivery's date, add an index on order_events (at) past about 100,000 orders.
+      const handed = `from order_events e join orders o on o.id = e.order_id join stores s on s.id = e.store_id left join workers w on w.id = o.rider
+        cross join lateral jsonb_array_elements(o.pricing->'subOrders') part
+        where e.what = 'delivered' and part->>'storeId' = e.store_id and (e.at at time zone 'Africa/Cairo')::date = $1::date`;
+      const [shops, riders] = await Promise.all([
+        db.query(`select s.id, s.name, count(*)::int as orders, sum((part->>'items')::int)::float8 as items ${handed} group by s.id, s.name order by items desc, s.id`, [date]),
+        // Who pressed "delivered" took the cash. When an admin did, it was the order's rider, if it had one.
+        db.query(`select case when e.role = 'rider' then e.name else w.name end as name, count(distinct o.id)::int as orders, sum((part->>'total')::int)::float8 as cash ${handed} group by o.rider, 1 order by cash desc`, [date]),
+      ]);
+      return { day: date, shops: shops.rows, riders: riders.rows };
+    },
+
+    /** For admins: finished orders, newest first, 50 at a time. With `text`, any order with that number, phone or customer name. `day` is a date in Cairo, `before` the last order already shown. */
+    async past({ text = "", day = "", before = "" }: { text?: string; day?: string; before?: string }): Promise<{ orders: Job[]; more: boolean }> {
+      const typed = toDigits(text.replaceAll("\0", "")).slice(0, 60);
+      const phone = typed.replace(/[\s-]/g, "").replace(/^(\+?20|0020)(?=1)/, "0");
+      const rows = (await db.query(
+        `${select} where case when $1::text = '' then o.status <> 'active' else o.id::text = $1 or strpos(lower(o.name), lower($1)) > 0 or ($2::text <> '' and strpos(o.phone, $2) > 0) end
+         and ($3::date is null or (o.placed_at at time zone 'Africa/Cairo')::date = $3)
+         and ($4::int is null or o.id < $4) order by o.id desc limit 51`,
+        [typed, /^\d{4,}$/.test(phone) ? phone : "", dateOf(day), /^\d{1,9}$/.test(before) ? Number(before) : null],
+      )).rows as Row[];
+      return { orders: await withHistory(rows.slice(0, 50).map((row) => seenBy({ role: "admin", name: "" }, view(row), null))), more: rows.length > 50 };
     },
 
     /** One order of a shop, whatever became of it. */

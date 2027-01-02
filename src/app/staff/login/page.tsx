@@ -8,6 +8,6 @@ export const generateMetadata = async (): Promise<Metadata> => ({ title: (await 
 
 export default async function StaffLoginPage() {
   const worker = await atDesk();
-  if (worker || !adminKey()) redirect(worker?.role === "admin" ? "/admin" : "/staff");
+  if (worker || !adminKey()) redirect(worker?.role === "admin" ? "/admin/today" : "/staff");
   return <StaffLogin />;
 }

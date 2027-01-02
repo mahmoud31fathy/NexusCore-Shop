@@ -238,3 +238,57 @@ test("a guest has at most two orders on the way, from any browser, and an accoun
   assert.deepEqual(all.filter((r) => "error" in r), [{ error: "sign_in" }]);
   for (let n = 4; n < 7; n++) placed(await book.place("account:1", { ...body, requestId: `request_${n}` }));
 });
+
+test("admins see today's figures in Cairo, late orders, and find any order again", async () => {
+  const { book, time } = await setup();
+  time.now = Date.parse("2027-01-10T21:50:00Z"); // 23:50 in Cairo
+  const old = placed(await book.place("a", body));
+  time.now = Date.parse("2027-01-10T22:10:00Z"); // ten past midnight
+  assert.deepEqual(await book.today(), { orders: 0, delivered: 0, cancelled: 0, sales: 0 });
+  const second = placed(await book.place("a", { ...body, requestId: "request_2" }));
+  const third = placed(await book.place("b", { ...body, requestId: "request_3", profile: { ...profile, name: "Omar Said", phone: "01112345678" } }));
+  await book.cancel("a", second.id);
+  for (const storeId of Object.keys(third.stops)) await deliver(book, third.id, storeId, third.code);
+  assert.deepEqual(await book.today(), { orders: 2, delivered: 1, cancelled: 1, sales: 43250 });
+
+  assert.deepEqual((await book.queue(admin)).map((j) => [j.id, j.late]), [[old.id, false]]);
+  time.now += 3 * 3600_000;
+  assert.equal((await book.queue(admin))[0].late, true);
+
+  const ids = async (by: Parameters<typeof book.past>[0]) => (await book.past(by)).orders.map((o) => o.id);
+  assert.deepEqual(await ids({}), [third.id, second.id]);
+  assert.deepEqual(await ids({ before: third.id }), [second.id]);
+  assert.deepEqual(await ids({ text: old.id }), [old.id]);
+  assert.deepEqual(await ids({ text: "omar" }), [third.id]);
+  assert.deepEqual(await ids({ text: "٠١١١ ٢٣٤ ٥٦٧٨" }), [third.id]);
+  assert.deepEqual(await ids({ text: "منى", day: "2027-01-10" }), [old.id]);
+  assert.deepEqual(await ids({ text: "%" }), []);
+  assert.deepEqual(await ids({ day: "2027-99-99", before: "x" }), [third.id, second.id]);
+  const [seen] = (await book.past({})).orders;
+  assert.equal(seen.code, undefined);
+  assert.equal(seen.history?.at(-1)?.what, "delivered");
+});
+
+test("a day's sales per shop and cash per rider count only what was handed over that day", async () => {
+  const { db, book, time } = await setup();
+  time.now = Date.parse("2027-01-10T12:00:00Z");
+  const sami = await riderIn(db, "سامي", "sami@example.com");
+  const first = placed(await book.place("a", body));
+  await book.update(first.id, { claim: true }, sami);
+  for (const storeId of ["hoda", "reef"]) {
+    for (const status of ["preparing", "ready"]) await book.update(first.id, { storeId, status }, admin);
+    await book.update(first.id, { storeId, status: "picked_up" }, sami);
+    placed(await book.update(first.id, { storeId, status: "delivered", code: first.code }, sami));
+  }
+  const second = placed(await book.place("b", { ...body, requestId: "request_2", cart: { kofta: 1 }, total: 15750, profile: { ...profile, phone: "01112345678" } }));
+  await deliver(book, second.id, "reef", second.code);
+  // The last minute of the 10th in Cairo, and the first of the 11th.
+  await db.query("update order_events set at = case when order_id = $1 then '2027-01-10T21:59:00Z'::timestamptz else '2027-01-10T22:00:00Z' end", [Number(first.id)]);
+  const part = (id: string) => first.pricing.subOrders.find((s) => s.storeId === id)!;
+  const tenth = await book.sales();
+  assert.equal(tenth.day, "2027-01-10");
+  assert.deepEqual(Object.fromEntries(tenth.shops.map((s) => [s.id, [s.orders, s.items]])), { hoda: [1, part("hoda").items], reef: [1, 12500] });
+  assert.deepEqual(tenth.riders, [{ name: "سامي", orders: 1, cash: part("hoda").total + part("reef").total }]);
+  assert.deepEqual((await book.sales("2027-01-11")).riders, [{ name: null, orders: 1, cash: 15750 }]);
+  assert.deepEqual(await book.sales("2027-01-12"), { day: "2027-01-12", shops: [], riders: [] });
+});

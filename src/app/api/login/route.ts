@@ -16,7 +16,7 @@ export async function POST(request: Request) {
   if (!owner && !worker) return answer({ error: "wrong_code" });
   const jar = await cookies();
   jar.set("desk", await sessions().start(worker), safeCookie(request, 2592000));
-  return answer({ home: owner || worker?.role === "admin" ? "/admin" : "/staff" });
+  return answer({ home: owner || worker?.role === "admin" ? "/admin/today" : "/staff" });
 }
 
 /** Signs this device out. */
