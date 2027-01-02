@@ -14,7 +14,7 @@ const font = IBM_Plex_Sans_Arabic({ subsets: ["arabic"], weight: ["400", "500", 
 const digits = Inter({ subsets: ["latin"], variable: "--digits", adjustFontFallback: false });
 
 export const generateMetadata = async (): Promise<Metadata> => ({ title: { default: brand.name, template: `%s · ${brand.name}` }, description: (await getT())(brand.description) });
-export const viewport: Viewport = { themeColor: brand.colors.brand, viewportFit: "cover" };
+export const viewport: Viewport = { themeColor: brand.colors.bg, viewportFit: "cover" };
 
 const cssColors = Object.fromEntries(Object.entries(brand.colors).map(([name, value]) => [`--${name}`, value])) as CSSProperties;
 

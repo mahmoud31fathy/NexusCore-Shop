@@ -3,7 +3,7 @@ import type { Order } from "@/lib/state";
 import { useT } from "./prefs";
 import { Line, Money } from "./ui";
 
-const status = { active: "الباسكت في السكة", delivered: "وصل", cancelled: "اتلغى" };
+const status = { active: "السلة في الطريق", delivered: "تم التوصيل", cancelled: "أُلغي" };
 
 export function Ticket({ order: o }: { order: Order }) {
   const t = useT();

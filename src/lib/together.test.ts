@@ -4,7 +4,7 @@ import { accounts } from "./accounts.ts";
 import { setup } from "./test-db.ts";
 import { MAX_PEOPLE, sharedBaskets, type SharedBasket } from "./together.ts";
 
-const profile = { name: "منى", phone: "01012345678", address: "مدينتي، مجموعة 12، فيلا 14" };
+const profile = { name: "منى", phone: "01012345678", area: "madinaty", address: "مدينتي، مجموعة 12، فيلا 14" };
 const guest = "g".repeat(32);
 const good = (result: { basket: SharedBasket } | { error: string }) => {
   assert.ok("basket" in result, JSON.stringify(result));
@@ -66,7 +66,7 @@ test("the host orders everyone's items once, at the total they saw", async () =>
   assert.deepEqual(await book.place("a", { ...order, requestId: "request_2" }), { error: "too_late" });
   assert.deepEqual(await shared.save(id, "b", { cart: {} }), { error: "too_late" });
   assert.deepEqual(await shared.join(id, "c", { name: "سارة", cart: {} }), { error: "too_late" });
-  const [job] = await book.queue({ role: "rider", name: "" });
+  const [job] = await book.queue({ role: "admin", name: "" });
   assert.equal(job.basket, undefined);
 });
 test("an item that ran out leaves everyone's share", async () => {
@@ -79,6 +79,13 @@ test("an item that ran out leaves everyone's share", async () => {
   assert.equal(after.order, "active");
   assert.ok(after.pricing!.totals.total < pricing!.totals.total);
   assert.equal(after.people.reduce((sum, p) => sum + p.share.total, 0), after.pricing!.totals.total);
+});
+test("the host's area sets the delivery price for everyone", async () => {
+  const { shared, id, basket } = await two();
+  assert.equal(good(await shared.save(id, "b", { cart: { latte: 2, kofta: 1 }, area: "rehab" })).area, "madinaty");
+  const moved = good(await shared.save(id, "a", { cart: { kofta: 1 }, area: "rehab" }));
+  assert.equal(moved.area, "rehab");
+  assert.ok(moved.pricing!.totals.delivery > basket.pricing!.totals.delivery);
 });
 test("signing in keeps your place in the basket", async () => {
   const { db, shared, id } = await two();

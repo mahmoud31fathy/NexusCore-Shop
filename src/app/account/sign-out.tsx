@@ -22,7 +22,7 @@ export function SignOut() {
   }
   return (
     <section className="panel">
-      <p className="soft">{t("طلباتك محفوظة، وهتلاقيها على أي موبايل تدخل منه بنفس الإيميل.")}</p>
+      <p className="soft">{t("طلباتك محفوظة، وستجدها على أي هاتف تسجّل الدخول منه بالبريد نفسه.")}</p>
       {failed && <p className="error" role="alert">{t(offline)}</p>}
       <button className="btn quiet center" disabled={busy} onClick={leave}>{t("خروج")}</button>
     </section>

@@ -3,6 +3,7 @@ import { after } from "node:test";
 import { PGlite, type PGliteInterface } from "@electric-sql/pglite";
 import { addSamples, type Db } from "./db.ts";
 import { orderBook } from "./orders.ts";
+import { team, type Worker } from "./team.ts";
 
 const asDb = (pg: PGliteInterface): Db => ({ query: (text, values) => pg.query(text, values), transaction: (work) => pg.transaction((tx) => work((text, values) => tx.query(text, values))) });
 const opened: PGliteInterface[] = [];
@@ -17,6 +18,11 @@ const template = (async () => {
   await addSamples(asDb(pg));
   return pg;
 })();
+/** A rider with a login of their own. */
+export async function riderIn(db: Db, name: string, email: string) {
+  const made = await team(db).add({ name, email });
+  return (await team(db).find("key" in made ? made.key : ""))! as Extract<Worker, { role: "rider" }>;
+}
 export async function setup(demo = false) {
   const pg = await (await template).clone();
   opened.push(pg);

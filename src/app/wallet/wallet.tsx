@@ -5,7 +5,7 @@ import { Money, TopBar } from "@/components/ui";
 import { pointsCount } from "@/lib/words";
 import { convertPoints, POINTS_STEP, POINTS_VALUE, useApp, useOrders, type Move } from "@/lib/state";
 
-const levels = [{ name: "البرونزي", from: 0 }, { name: "الفضي", from: 1000 }, { name: "الدهبي", from: 2000 }];
+const levels = [{ name: "البرونزي", from: 0 }, { name: "الفضي", from: 1000 }, { name: "الذهبي", from: 2000 }];
 
 export function Wallet() {
   const app = useApp();
@@ -18,11 +18,11 @@ export function Wallet() {
     <>
       <TopBar title={t("المحفظة")} back="/account" />
       <main className="page">
-        <section className="till"><p>{t("رصيدك")}</p><strong><Money minor={app.walletMinor} /></strong><p>{t("تقدر تستخدمه في أي طلب")}</p></section>
+        <section className="till"><p>{t("رصيدك")}</p><strong><Money minor={app.walletMinor} /></strong><p>{t("يمكنك استخدامه في أي طلب")}</p></section>
         <section className="panel">
           <div className="between"><h2>{app.points.toLocaleString("en-US")} {t("نقطة")}</h2><span className="soft">{t("المستوى {0}", t(levels[level].name))}</span></div>
           {next && <><div className="meter" role="img" aria-label={left}><i style={{ width: `${((app.earned - levels[level].from) / (next.from - levels[level].from)) * 100}%` }} /></div><p>{left}</p></>}
-          <button className="btn quiet wide" onClick={convertPoints} disabled={app.points < POINTS_STEP}><span>{t("حوّل {0} نقطة لرصيد", POINTS_STEP)}</span><Money minor={POINTS_VALUE} /></button>
+          <button className="btn quiet wide" onClick={convertPoints} disabled={app.points < POINTS_STEP}><span>{t("تحويل {0} نقطة إلى رصيد", POINTS_STEP)}</span><Money minor={POINTS_VALUE} /></button>
         </section>
         <section className="panel"><h2>{t("آخر الحركات")}</h2><ul className="items">{app.moves.map((m) => <li key={m.id}><span>{t(m.text, m.about ?? "")}</span><bdi><Amount move={m} /></bdi></li>)}</ul></section>
       </main>

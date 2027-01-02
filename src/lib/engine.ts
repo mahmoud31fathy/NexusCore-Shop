@@ -14,7 +14,6 @@ export type Pricing = {
 
 const rules = { base: 3000, includedMeters: 5000, perKm: 500, extraPickup: 1000, serviceBp: 200, maxPickups: 3, maxSpreadMeters: 3000 };
 const promos: Record<string, number> = { اهلا: 2000, ahlan: 2000 };
-export const customerLocation: Point = { lat: 30.0444, lng: 31.2357 };
 
 /** Arabic text compared the way people type it: no marks, and one form of alef, yaa and taa marbuta. */
 export const normalize = (text: string) =>
@@ -56,7 +55,8 @@ export function withoutItems(pricing: Pricing, storeId: string, amount: number):
 export const orderPickups = (stops: Pickup[]) =>
   [...stops].sort((a, b) => Number(a.hot) - Number(b.hot) || a.readyMinutes - b.readyMinutes || a.id.localeCompare(b.id));
 
-export function price(lines: PricedLine[], pickups: Pickup[], promo = ""): Pricing {
+/** `home` is where the order goes: it decides what the distance costs. */
+export function price(lines: PricedLine[], pickups: Pickup[], home: Point, promo = ""): Pricing {
   const items = new Map<string, number>();
   for (const line of lines) {
     if (!Number.isInteger(line.qty) || line.qty <= 0) throw new RangeError("quantity must be a positive integer");
@@ -78,8 +78,8 @@ export function price(lines: PricedLine[], pickups: Pickup[], promo = ""): Prici
   // The farthest store of a trip carries the base fee and the distance; every other store adds one small charge.
   const delivery = new Map<string, number>();
   for (const trip of trips) {
-    const far = trip.reduce((a, b) => (distanceMeters(b.location, customerLocation) > distanceMeters(a.location, customerLocation) ? b : a));
-    const extraKm = Math.ceil(Math.max(0, distanceMeters(far.location, customerLocation) - rules.includedMeters) / 1000);
+    const far = trip.reduce((a, b) => (distanceMeters(b.location, home) > distanceMeters(a.location, home) ? b : a));
+    const extraKm = Math.ceil(Math.max(0, distanceMeters(far.location, home) - rules.includedMeters) / 1000);
     for (const stop of trip) delivery.set(stop.id, stop === far ? rules.base + extraKm * rules.perKm : rules.extraPickup);
   }
 

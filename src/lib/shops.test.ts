@@ -27,7 +27,7 @@ test("a new shop shows to customers once it sells something", async () => {
 test("hiding a product takes it off sale, and its old orders keep their names", async () => {
   const { db } = await setup();
   const book = orderBook(db, false);
-  const order = { requestId: "request_1", cart: { kofta: 1 }, profile: { name: "منى", phone: "01012345678", address: "مدينتي، مجموعة 12" }, total: 15750 };
+  const order = { requestId: "request_1", cart: { kofta: 1 }, profile: { name: "منى", phone: "01012345678", area: "madinaty", address: "مدينتي، مجموعة 12" }, total: 15750 };
   assert.ok("order" in (await book.place("a", order)));
   assert.ok("id" in (await saveProduct(db, { ...product, id: "kofta", available: false, featured: false }, arts)));
   assert.deepEqual(await book.place("a", { ...order, requestId: "request_2" }), { error: "prices_changed" });
@@ -45,6 +45,30 @@ test("changing only a price keeps the front items as they were", async () => {
   const before = await reef();
   await saveProduct(db, { ...product, id: before.featured[0], price: "130" }, arts);
   assert.deepEqual(await reef(), before);
+});
+test("a form opened before an order does not undo what the order took", async () => {
+  const { db } = await setup();
+  const save = (fields: object) => saveProduct(db, { ...product, id: "kofta", ...fields }, arts);
+  const stock = async () => (await readCatalog(db.query, true)).products.find((p) => p.id === "kofta")!.stock;
+  await save({ stock: "٨", stockWas: null, sku: "K-1" });
+  assert.equal(await stock(), 8);
+  await db.query("update products set stock = 6 where id = 'kofta'");
+  await save({ stock: "8", stockWas: 8 });
+  assert.equal(await stock(), 6);
+  await save({ stock: "10", stockWas: 8 });
+  assert.equal(await stock(), 10);
+  await save({ stock: "", stockWas: 10, sku: "K-1" });
+  assert.equal(await stock(), null);
+  assert.deepEqual(await saveProduct(db, { ...product, id: "tagen", sku: "K-1" }, arts), { error: "taken" });
+});
+test("a shop's area and hours", async () => {
+  const { db } = await setup();
+  const made = await saveStore(db, { ...shop, areaId: "rehab", opens: "18:00", closes: "02:00" });
+  assert.ok("id" in made);
+  const { stores, areas } = await readCatalog(db.query, true);
+  const store = stores.find((s) => s.id === made.id)!;
+  assert.deepEqual([store.hours, store.location], [[1080, 120], areas.find((a) => a.id === "rehab")!.location]);
+  for (const bad of [{ opens: "18:00" }, { opens: "25:00", closes: "02:00" }, { opens: "09:00", closes: "09:00" }, { areaId: "nowhere" }]) assert.deepEqual(await saveStore(db, { ...shop, ...bad }), { error: "bad_request" }, JSON.stringify(bad));
 });
 test("bad shops and products are refused", async () => {
   const { db } = await setup();

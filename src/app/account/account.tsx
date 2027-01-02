@@ -7,6 +7,7 @@ import { Icon } from "@/components/art";
 import { offline } from "@/components/auth";
 import { focusFirstError, ProfileFields, readProfile } from "@/components/profile-fields";
 import { PrefsButtons, useT } from "@/components/prefs";
+import { placeOf } from "@/components/ui";
 import { Ticket } from "@/components/ticket";
 import { demo } from "@/lib/catalog";
 import type { Errors, Profile } from "@/lib/profile";
@@ -39,7 +40,7 @@ export function Account({ email, saved, canSignIn }: { email?: string; saved?: P
       setBusy(true);
       const response = await fetch("/api/account", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(profile) }).catch(() => null);
       setBusy(false);
-      if (!response?.ok) return setProblem(response?.status === 404 ? "سجّل دخولك تاني وبعدين احفظ." : response?.status === 429 ? "محاولات كتير. استنى شوية وجرّب تاني." : offline);
+      if (!response?.ok) return setProblem(response?.status === 404 ? "سجّل الدخول مرة أخرى ثم احفظ." : response?.status === 429 ? "محاولات كثيرة. انتظر قليلًا ثم حاول مرة أخرى." : offline);
       router.refresh();
     }
     saveProfile(profile);
@@ -47,43 +48,43 @@ export function Account({ email, saved, canSignIn }: { email?: string; saved?: P
     setDone(true);
   }
   if (!ready) return <main className="page"><header className="head"><h1>{t("حسابي")}</h1></header></main>;
-  const { name, phone, address } = profile;
+  const { name, phone } = profile;
   return (
     <main className="page">
       <header className="head intro">
         <span className="round avatar face" aria-hidden="true">{name ? [...name][0].toUpperCase() : <Icon name="user" />}</span>
-        <div className="grow"><h1>{name || t("حسابي")}</h1><p className="soft">{email ? <bdi>{email}</bdi> : t("من غير حساب")}</p></div>
+        <div className="grow"><h1>{name || t("حسابي")}</h1><p className="soft">{email ? <bdi>{email}</bdi> : t("دون حساب")}</p></div>
       </header>
       {canSignIn && !email && (
         <section className="panel">
-          <p className="soft">{t("طلباتك وعنوانك هيبقوا معاك على أي موبايل.")}</p>
-          <Link className="btn" href="/register">{t("اعمل حساب")}</Link>
-          <Link className="btn quiet" href="/login">{t("سجّل دخولك")}</Link>
+          <p className="soft">{t("ستجد طلباتك وعنوانك على أي هاتف تستخدمه.")}</p>
+          <Link className="btn" href="/register">{t("إنشاء حساب")}</Link>
+          <Link className="btn quiet" href="/login">{t("تسجيل الدخول للمتابعة")}</Link>
         </section>
       )}
       <section className="panel" aria-labelledby="details">
         <div className="between">
           <h2 id="details">{t("بياناتك وعنوانك")}</h2>
-          {name && !editing && <button className="link" onClick={() => { setEditing(true); setDone(false); }}>{t("عدّل")}</button>}
+          {name && !editing && <button className="link" onClick={() => { setEditing(true); setDone(false); }}>{t("تعديل")}</button>}
         </div>
         {name && !editing ? (
           <dl className="facts-list">
-            <div><dt>{t("رقم الموبايل")}</dt><dd><bdi>{phone}</bdi></dd></div>
-            <div><dt>{t("العنوان")}</dt><dd>{t(address)}</dd></div>
+            <div><dt>{t("رقم الهاتف المحمول")}</dt><dd><bdi>{phone}</bdi></dd></div>
+            <div><dt>{t("العنوان")}</dt><dd>{placeOf(t, profile)}</dd></div>
           </dl>
         ) : (
           <form className="panel" onSubmit={submit} onChange={(e) => { const field = (e.target as unknown as HTMLInputElement).name as keyof Errors; if (errors[field]) setErrors({ ...errors, [field]: undefined }); }} noValidate>
             <ProfileFields profile={profile} errors={errors} />
             {problem && <p className="error" role="alert">{t(problem)}</p>}
-            <button className="btn center" disabled={busy}>{t("احفظ")}</button>
+            <button className="btn center" disabled={busy}>{t("حفظ")}</button>
             {editing && <button type="button" className="link center" onClick={() => { setEditing(false); setErrors({}); setProblem(""); }}>{t("إلغاء")}</button>}
           </form>
         )}
-        <p role="status">{done && t("اتحفظ.")}</p>
+        <p role="status">{done && t("تم الحفظ.")}</p>
       </section>
       <section className="panel">
         <h2>{t("آخر طلب")}</h2>
-        {orders?.[0] ? <Ticket order={orders[0]} /> : orders && <p className="soft">{t("لسه مطلبتش حاجة")}</p>}
+        {orders?.[0] ? <Ticket order={orders[0]} /> : orders && <p className="soft">{t("لا توجد طلبات بعد")}</p>}
         <nav className="menu" aria-label={t("طلباتك ورصيدك")}>
           <Link href="/orders"><Icon name="receipt" />{t("كل طلباتي")}</Link>
           {demo && <Link href="/wallet"><Icon name="wallet" />{t("المحفظة")}</Link>}

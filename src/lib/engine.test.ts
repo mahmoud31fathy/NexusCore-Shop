@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { allocate, isPromo, normalize, price, type Pickup } from "./engine.ts";
+import { allocate, isPromo, normalize, price as priceFor, type Pickup, type PricedLine } from "./engine.ts";
 import { demoSeconds, demoStatus, riderPosition } from "./tracking.ts";
 
+const price = (lines: PricedLine[], pickups: Pickup[], promo?: string) => priceFor(lines, pickups, { lat: 30.0444, lng: 31.2357 }, promo);
 const at = (id: string, lat: number, hot = false, readyMinutes = 10): Pickup => ({ id, location: { lat, lng: 31.2357 }, hot, readyMinutes });
 const near = [at("R", 30.0504, true), at("S", 30.0474, false, 5), at("C", 30.0464, false, 8), at("B", 30.0484)];
 const sample = [

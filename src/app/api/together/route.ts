@@ -2,7 +2,7 @@ import { cookies } from "next/headers";
 import { newToken } from "@/lib/accounts";
 import { answer, baskets, safeCookie, tooMany, visitor } from "@/lib/api";
 
-/** Starts a shared basket. Body: { name, cart }. */
+/** Starts a shared basket. Body: { name, cart, area }. */
 export async function POST(request: Request) {
   if (await tooMany("together", 30, 10)) return answer({ error: "too_many" });
   const customer = (await visitor()) ?? { id: newToken() };

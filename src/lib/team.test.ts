@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { team } from "./team.ts";
-import { setup } from "./test-db.ts";
+import { staffSessions, team } from "./team.ts";
+import { riderIn, setup } from "./test-db.ts";
 
-const body = { requestId: "request_1", cart: { kofta: 1, box: 1, latte: 2 }, profile: { name: "منى", phone: "01012345678", address: "مدينتي، مجموعة 12، فيلا 14" }, total: 43250 };
+const body = { requestId: "request_1", cart: { kofta: 1, box: 1, latte: 2 }, profile: { name: "منى", phone: "01012345678", area: "madinaty", address: "مدينتي، مجموعة 12، فيلا 14" }, total: 43250 };
 
 test("a key opens one person's login until it is renewed or removed, and is never stored", async () => {
   const { db } = await setup();
@@ -11,7 +11,7 @@ test("a key opens one person's login until it is renewed or removed, and is neve
   const made = await people.add({ name: " علي ", email: "Ali@Example.com", storeId: "reef" });
   assert.ok("key" in made);
   assert.match(made.key, /^\w{5}-\w{5}-\w{5}$/);
-  assert.deepEqual(await people.find(made.key.toLowerCase().replaceAll("-", " ")), { role: "shop", name: "علي", storeId: "reef", shop: "مطعم الريف" });
+  assert.deepEqual(await people.find(made.key.toLowerCase().replaceAll("-", " ")), { role: "shop", id: made.id, name: "علي", storeId: "reef", shop: "مطعم الريف" });
   assert.ok(!JSON.stringify([(await db.query("select * from workers")).rows, await people.list()]).includes(made.key));
   assert.ok(await people.find(made.key, "ali@example.com"));
   assert.equal(await people.find(made.key, "sami@example.com"), undefined);
@@ -54,12 +54,32 @@ test("a shop sees and changes only its own part of an order", async () => {
 });
 
 test("a rider collects, delivers and cancels, but does not prepare for a shop", async () => {
-  const { book } = await setup();
+  const { db, book } = await setup();
   const made = await book.place("a", body);
   assert.ok("order" in made);
-  const rider = { role: "rider", name: "سامي" } as const;
+  const rider = await riderIn(db, "سامي", "sami@example.com");
+  await book.update(made.order.id, { claim: true }, rider);
   assert.equal((await book.queue(rider))[0].profile?.phone, "01012345678");
   assert.deepEqual(await book.update(made.order.id, { storeId: "reef", status: "preparing" }, rider), { error: "not_found" });
+  await book.update(made.order.id, { storeId: "reef", status: "ready" }, { role: "admin", name: "" });
   assert.ok("order" in (await book.update(made.order.id, { storeId: "reef", status: "picked_up" }, rider)));
   assert.ok("order" in (await book.update(made.order.id, { status: "cancelled" }, rider)));
+});
+
+test("signing in gives a token that ends with the password, the owner's key or signing out", async () => {
+  const { db } = await setup();
+  const people = team(db);
+  const made = await people.add({ name: "علي", email: "ali@example.com", storeId: "reef" });
+  assert.ok("key" in made);
+  const sessions = staffSessions(db, "owner's key");
+  const [worker, owner] = [await sessions.start(await people.find(made.key)), await sessions.start()];
+  assert.ok(!JSON.stringify((await db.query("select * from staff_sessions")).rows).includes(worker));
+  assert.equal((await sessions.find(worker))?.role, "shop");
+  assert.deepEqual(await sessions.find(owner), { role: "admin", name: "" });
+  assert.equal(await staffSessions(db, "a new key").find(owner), undefined);
+  assert.equal(await sessions.find(made.key), undefined);
+  await people.renew(made.id);
+  assert.equal(await sessions.find(worker), undefined);
+  await sessions.end(owner);
+  assert.equal(await sessions.find(owner), undefined);
 });

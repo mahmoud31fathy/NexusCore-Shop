@@ -16,7 +16,7 @@ export async function AuthPage({ title, about, open, children }: { title: string
     <>
       <TopBar title={t(title)} back="/account" />
       <main className="page auth">
-        <img src="/icon.svg" alt="" width="64" height="64" />
+        <img src="/icon.png" alt="" width="88" height="88" />
         {about && <p className="soft">{t(about)}</p>}
         {children}
       </main>

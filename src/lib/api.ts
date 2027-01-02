@@ -3,9 +3,10 @@ import { cookies, headers } from "next/headers";
 import { type AccountFailure, accounts, type Customer, isGuest } from "./accounts.ts";
 import { database } from "./db.ts";
 import { allow } from "./limits.ts";
+import { type Shop, storeKeys } from "./merchant.ts";
 import { sharedBaskets } from "./together.ts";
 import { orderBook, type Failure } from "./orders.ts";
-import { team, type Worker } from "./team.ts";
+import { staffSessions, team, type Worker } from "./team.ts";
 
 /** Without an ADMIN_KEY this is a demo: orders move by themselves, and nobody can sign in to work. */
 export const adminKey = () => process.env.ADMIN_KEY;
@@ -27,7 +28,7 @@ export async function visitor(): Promise<Customer | undefined> {
 }
 
 type AnyFailure = Failure | AccountFailure | "full";
-const codes: Record<AnyFailure, number> = { bad_request: 400, wrong_code: 403, not_found: 404, prices_changed: 409, too_late: 409, last_item: 409, full: 409, taken: 409, need_password: 428, too_many: 429, no_email: 502 };
+const codes: Record<AnyFailure, number> = { bad_request: 400, wrong_code: 403, not_found: 404, prices_changed: 409, too_late: 409, last_item: 409, too_early: 409, closed: 409, out_of_stock: 409, sign_in: 403, full: 409, taken: 409, need_password: 428, too_many: 429, no_email: 502 };
 export const answer = (result: { error: AnyFailure } | object, status = 200) =>
   Response.json(result, { status: "error" in result ? codes[result.error as AnyFailure] : status, headers: { "Cache-Control": "no-store" } });
 
@@ -47,14 +48,19 @@ const same = (a: string, b: string) => timingSafeEqual(hash(a), hash(b));
 const bearer = async () => ((await headers()).get("authorization") ?? "").replace(/^Bearer /, "");
 /** The owner's own key. Other admins get a login on the team page. */
 export const isAdminKey = (typed: string) => !!adminKey() && same(typed, adminKey()!);
-/** What an admin's device keeps. Changing the key signs every device out. */
-export const adminPass = () => hash(`admin ${adminKey()}`).toString("base64url");
-const isOwner = async () => isAdminKey(await bearer()) || same((await cookies()).get("admin")?.value ?? "", adminPass());
+export const sessions = () => staffSessions(database(), adminKey() ?? "");
 export const isAdmin = async () => (await atDesk())?.role === "admin";
-/** Who is working on orders from this device: a shop's person, a rider or an admin. */
+/** Who is working on orders from this device: a shop's person, a rider or an admin. Programs may send a personal key instead of signing in. The owner's key works only on the sign-in page, where tries are counted. */
 export async function atDesk(): Promise<Worker | undefined> {
   if (!adminKey()) return;
-  if (await isOwner()) return { role: "admin", name: "" };
-  const key = (await bearer()) || (await cookies()).get("staff")?.value;
-  return key ? team(database()).find(key) : undefined;
+  const key = await bearer();
+  if (key) return team(database()).find(key);
+  const token = (await cookies()).get("desk")?.value;
+  return token ? sessions().find(token) : undefined;
+}
+/** The shop whose system is calling. Keys come from its page in the admin. */
+export async function shopSystem(): Promise<Shop | { error: "not_found" | "too_many" }> {
+  const shop = await storeKeys(database()).find(await bearer());
+  if (!shop) return { error: "not_found" };
+  return (await tooMany("system", 120, 1, shop.storeId)) ? { error: "too_many" } : shop;
 }

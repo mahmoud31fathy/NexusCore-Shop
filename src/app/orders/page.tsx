@@ -13,8 +13,8 @@ export default function Orders() {
     <>
       <TopBar title={t("طلباتي")} back="/account" />
       <main className="page">
-        {!orders && failed && <Empty title={t("مش قادرين نجيب طلباتك")} text={t("اتأكد من النت، وهنجرّب تاني لوحدنا.")} />}
-        {orders?.length === 0 && <Empty title={t("لسه مطلبتش حاجة")} text={t("أول طلب ليك هيظهر هنا، وتتابع الباسكت لحد الباب.")} />}
+        {!orders && failed && <Empty title={t("تعذّر تحميل طلباتك")} text={t("تحقق من الإنترنت، وسنعيد المحاولة تلقائيًا.")} />}
+        {orders?.length === 0 && <Empty title={t("لا توجد طلبات بعد")} text={t("سيظهر أول طلب لك هنا، وتتابع السلة حتى باب منزلك.")} />}
         {orders?.map((o) => <div key={o.id} className="past"><Ticket order={o} />{o.status !== "active" && <Again order={o} />}</div>)}
       </main>
     </>

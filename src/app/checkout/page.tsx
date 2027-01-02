@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Bill } from "@/components/bill";
 import { Basket } from "@/components/basket";
 import { focusFirstError, ProfileFields, readProfile } from "@/components/profile-fields";
@@ -10,14 +10,22 @@ import { Empty, Money, TopBar } from "@/components/ui";
 import { demo } from "@/lib/catalog";
 import type { IfMissing } from "@/lib/orders";
 import type { Errors } from "@/lib/profile";
-import { newId, placeOrder, priceCart, savedOnDelivery, useApp, useReady } from "@/lib/state";
-import { allProducts, useShared } from "@/lib/together-state";
+import { newId, placeOrder, priceCart, savedOnDelivery, setArea, useApp, useReady } from "@/lib/state";
+import { allProducts, sync, useShared } from "@/lib/together-state";
 
 const missing: [IfMissing, string][] = [
-  ["remove", "شيلها، وماتحسبهاش عليا"],
-  ["replace", "هات أقرب بديل بنفس السعر"],
-  ["call", "كلموني (المحل هيشوف رقمي)"],
+  ["remove", "احذفوه ولا تحتسبوا ثمنه"],
+  ["replace", "أحضروا أقرب بديل بالسعر نفسه"],
+  ["call", "اتصلوا بي (سيرى المتجر رقمي)"],
 ];
+
+const problems: Record<string, string> = {
+  too_many: "محاولات كثيرة. انتظر قليلًا ثم حاول مرة أخرى.",
+  sign_in: "لديك طلبان لم يصلا بعد. سجّل الدخول لترسل طلبًا آخر، أو انتظر وصول أحدهما.",
+  closed: "أحد المتاجر مغلق الآن. احذف أصنافه من السلة، أو اطلب عندما يفتح.",
+  out_of_stock: "الكمية المتاحة من أحد الأصناف لا تكفي. راجع السلة ثم أرسل مرة أخرى.",
+  prices_changed: "تغيّرت بعض الأسعار أو الأصناف. راجع الإجمالي ثم أرسل مرة أخرى.",
+};
 
 export default function Checkout() {
   const app = useApp();
@@ -31,10 +39,15 @@ export default function Checkout() {
   const [sent, setSent] = useState(false);
   const [problem, setProblem] = useState("");
   const { basket } = useShared(app.group);
+  // The basket may have been started for another area.
+  const [home, shared] = [app.profile.area, basket?.area];
+  useEffect(() => {
+    if (home && shared && home !== shared) sync();
+  }, [home, shared]);
   const pricing = app.group ? basket?.pricing : priceCart(app);
   if (!ready || sent || (app.group && !basket)) return <><TopBar title={t("العنوان والدفع")} back="/cart" /><main className="page" /></>;
-  if (!pricing) return <><TopBar title={t("العنوان والدفع")} back="/cart" /><main className="page"><Empty title={t("الباسكت فاضي")} text={t("اختار حاجة من المحلات الأول.")}><Basket fill={0} /></Empty></main></>;
-  if (basket && !basket.people.some((p) => p.you && p.host)) return <><TopBar title={t("العنوان والدفع")} back="/cart" /><main className="page"><Empty title={t("باسكت {0}", basket.host)} text={t("لما تخلصوا، الطلب هيتبعت من عند {0}.", basket.host)} href="/cart" action={t("روح للباسكت")}><Basket fill={0.5} /></Empty></main></>;
+  if (!pricing) return <><TopBar title={t("العنوان والدفع")} back="/cart" /><main className="page"><Empty title={t("السلة فارغة")} text={t("اختر شيئًا من المتاجر أولًا.")}><Basket fill={0} /></Empty></main></>;
+  if (basket && !basket.people.some((p) => p.you && p.host)) return <><TopBar title={t("العنوان والدفع")} back="/cart" /><main className="page"><Empty title={t("سلة {0}", basket.host)} text={t("عند انتهائكم، يرسل {0} الطلب.", basket.host)} href="/cart" action={t("الذهاب إلى السلة")}><Basket fill={0.5} /></Empty></main></>;
   const wallet = useWallet ? Math.min(app.walletMinor, pricing.totals.total) : 0;
 
   async function submit(e: React.SubmitEvent<HTMLFormElement>) {
@@ -48,29 +61,29 @@ export default function Checkout() {
     const result = await placeOrder(requestId, profile, useWallet, form.get("ifMissing") as IfMissing, () => setSent(true));
     setSending(false);
     if (result.id) return router.replace(`/order/${result.id}`);
-    setProblem(result.tooMany ? "محاولات كتير. استنى شوية وجرّب تاني." : result.changed ? "في أسعار أو أصناف اتغيرت. راجع الإجمالي وابعت تاني." : "الطلب ماتبعتش. اتأكد من النت وجرّب تاني.");
+    setProblem(problems[result.error === "too_late" || result.error === "not_found" ? "prices_changed" : (result.error ?? "")] ?? "لم يُرسل الطلب. تحقق من الإنترنت وحاول مرة أخرى.");
     // Brings the current shops and prices.
-    if (result.changed) router.refresh();
+    if (result.error) router.refresh();
   }
   return (
-    <form className="fill" onSubmit={submit} onChange={(e) => { const name = (e.target as unknown as HTMLInputElement).name as keyof Errors; if (errors[name]) setErrors({ ...errors, [name]: undefined }); }} noValidate>
+    <form className="fill" onSubmit={submit} onChange={(e) => { const { name, value } = e.target as unknown as { name: keyof Errors; value: string }; if (name === "area") setArea(value); if (errors[name]) setErrors({ ...errors, [name]: undefined }); }} noValidate>
       <TopBar title={t("العنوان والدفع")} back="/cart" />
       <main className="page">
-        <section className="panel"><h2>{t("يوصل لمين وفين؟")}</h2><ProfileFields profile={app.profile} errors={errors} /></section>
+        <section className="panel"><h2>{t("لمن وإلى أين نوصّل الطلب؟")}</h2><ProfileFields profile={app.profile} errors={errors} /></section>
         <fieldset className="panel">
-          <legend><h2>{t("لو في حاجة خلصانة؟")}</h2></legend>
+          <legend><h2>{t("ماذا نفعل إذا نفد أحد الأصناف؟")}</h2></legend>
           {missing.map(([value, label], i) => <label key={value} className="check"><input type="radio" name="ifMissing" value={value} defaultChecked={!i} /><span>{t(label)}</span></label>)}
         </fieldset>
         <section className="panel">
-          <h2>{t("الدفع كاش عند الاستلام")}</h2>
+          <h2>{t("الدفع نقدًا عند الاستلام")}</h2>
           {demo && app.walletMinor > 0 && (
             <label className="check"><input type="checkbox" checked={useWallet} onChange={(e) => setUseWallet(e.target.checked)} /><span>{t("استخدم رصيد المحفظة")} (<Money minor={app.walletMinor} />)</span></label>
           )}
         </section>
-        <Bill pricing={pricing} wallet={wallet} saved={savedOnDelivery(basket ? allProducts(basket) : app.cart, pricing)} />
+        <Bill pricing={pricing} wallet={wallet} saved={savedOnDelivery(basket ? allProducts(basket) : app.cart, pricing, basket?.area ?? app.profile.area)} />
         {problem && <p className="error" role="alert">{t(problem)}</p>}
       </main>
-      <footer className="bar"><button className="btn wide" disabled={sending}><span>{t("هات الباسكت")}</span><Money minor={pricing.totals.total - wallet} /></button></footer>
+      <footer className="bar"><button className="btn wide" disabled={sending}><span>{t("أرسل الطلب")}</span><Money minor={pricing.totals.total - wallet} /></button></footer>
     </form>
   );
 }

@@ -41,9 +41,9 @@ function receive(id: string, { basket, error }: Answer) {
 }
 
 async function push() {
-  const { group, cart } = get();
+  const { group, cart, profile } = get();
   if (!group) return;
-  const answer = await call(`/${group}`, "PUT", { cart });
+  const answer = await call(`/${group}`, "PUT", { cart, area: profile.area });
   unsaved = answer.error === "offline";
   receive(group, answer.error === "too_late" ? await call(`/${group}`, "GET") : answer);
 }
@@ -77,7 +77,7 @@ export function useShared(id: string | null) {
 /** Your basket so far becomes your part of it. */
 export const startShared = (name: string) =>
   inTurn(async () => {
-    const answer = await call("", "POST", { name, cart: get().cart });
+    const answer = await call("", "POST", { name, cart: get().cart, area: get().profile.area });
     if (answer.basket) set({ group: answer.basket.id, basket: answer.basket, trouble: null });
     return answer;
   });

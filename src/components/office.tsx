@@ -3,12 +3,12 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { type ReactNode, useState } from "react";
-import { brand } from "@/lib/brand";
 import { EmailField, offline, PasswordField } from "./auth";
 import { PrefsButtons, useT } from "./prefs";
+import { Wordmark } from "./wordmark";
 
 // The frame of the pages for people who work here: shops, riders and admins.
-const pages = [["/staff", "الطلبات"], ["/admin", "المحلات"], ["/admin/team", "فريق العمل"]] as const;
+const pages = [["/staff", "الطلبات"], ["/admin", "المتاجر"], ["/admin/team", "فريق العمل"]] as const;
 
 /** Admins move between all the pages, everyone else has one. */
 export function Office({ title, signedIn, admin, children }: { title: string; signedIn?: boolean; admin?: boolean; children: ReactNode }) {
@@ -19,8 +19,7 @@ export function Office({ title, signedIn, admin, children }: { title: string; si
     <>
       <header className="office-bar">
         <div>
-          <img src="/icon.svg" alt={brand.name} width="32" height="32" />
-          <b translate="no">{brand.name}</b>
+          <Wordmark height={28} />
           <h1>{title}</h1>
           <PrefsButtons />
           {signedIn && <button className="out" onClick={async () => { await fetch("/api/login", { method: "DELETE" }).catch(() => null); router.refresh(); }}>{t("خروج")}</button>}
@@ -45,13 +44,13 @@ export function StaffLogin() {
     const { home } = ((await response?.json().catch(() => null)) ?? {}) as { home?: string };
     setBusy(false);
     if (home) { router.replace(home); return router.refresh(); }
-    setProblem(response?.status === 403 ? "الإيميل أو كلمة السر مش صحيحة." : response?.status === 429 ? "محاولات كتير. استنى شوية وجرّب تاني." : offline);
+    setProblem(response?.status === 403 ? "البريد الإلكتروني أو كلمة المرور غير صحيحة." : response?.status === 429 ? "محاولات كثيرة. انتظر قليلًا ثم حاول مرة أخرى." : offline);
   }
   return (
     <Office title={t("دخول فريق العمل")}>
       <form className="sheet panel sign-in" onSubmit={submit}>
-        <img src="/icon.svg" alt="" width="52" height="52" />
-        <div><h2>{t("سجّل دخولك")}</h2><p className="soft">{t("للمحلات والمناديب والإدارة بس. الإدارة بتديك كلمة السر.")}</p></div>
+        <img src="/icon.png" alt="" width="72" height="72" />
+        <div><h2>{t("تسجيل الدخول للمتابعة")}</h2><p className="soft">{t("للمتاجر والمندوبين والإدارة فقط. تحصل على كلمة المرور من الإدارة.")}</p></div>
         <EmailField invalid={!!problem} />
         <PasswordField invalid={!!problem} />
         <p className="error" id="form-error" role="alert">{problem && t(problem)}</p>

@@ -75,13 +75,13 @@ export function accounts(db: Db, auth: Auth, send: typeof fetch = fetch) {
       return (await db.query("select customer as id, email from sessions where token = $1 and created_at > now() - interval '1 year'", [hash(session)])).rows[0];
     },
     async profile(customer: string): Promise<Profile | undefined> {
-      return (await db.query("select name, phone, address from profiles where customer = $1", [customer])).rows[0];
+      return (await db.query("select name, phone, coalesce(area_id, '') as area, address from profiles where customer = $1", [customer])).rows[0];
     },
     async saveProfile(customer: string, typed: unknown) {
       const { profile, errors } = checkProfile(Object(typed));
       if (Object.keys(errors).length) return { error: "bad_request" as const };
-      await db.query("insert into profiles (customer, name, phone, address) values ($1, $2, $3, $4) on conflict (customer) do update set name = $2, phone = $3, address = $4", [customer, profile.name, profile.phone, profile.address]);
-      return { ok: true };
+      const { rows } = await db.query("insert into profiles (customer, name, phone, address, area_id) select $1, $2, $3, $4, id from areas where id = $5 and available on conflict (customer) do update set name = $2, phone = $3, address = $4, area_id = $5 returning customer", [customer, profile.name, profile.phone, profile.address, profile.area]);
+      return rows[0] ? { ok: true } : { error: "bad_request" as const };
     },
     signOut: (session: string) => db.query("delete from sessions where token = $1", [hash(session)]),
   };

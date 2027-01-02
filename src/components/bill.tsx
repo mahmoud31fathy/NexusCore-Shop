@@ -14,9 +14,9 @@ export function Bill({ pricing, wallet = 0, saved = 0 }: { pricing: Pricing; wal
       <div><dt>{t("رسوم الخدمة")}</dt><dd><Money minor={totals.service} /></dd></div>
       {totals.discount > 0 && <div className="less"><dt>{t("الخصم")}</dt><dd>- <Money minor={totals.discount} /></dd></div>}
       {wallet > 0 && <div className="less"><dt>{t("من المحفظة")}</dt><dd>- <Money minor={wallet} /></dd></div>}
-      <div className="sum"><dt>{t(wallet > 0 ? "هتدفع كاش" : "الإجمالي")}</dt><dd><Money minor={totals.total - wallet} /></dd></div>
+      <div className="sum"><dt>{t(wallet > 0 ? "المطلوب نقدًا" : "الإجمالي")}</dt><dd><Money minor={totals.total - wallet} /></dd></div>
     </dl>
-    {saved > 0 && <p className="saved">{t("وفّرت {0} ج.م توصيل عشان كله في باسكت واحد.", pounds(saved))}</p>}
+    {saved > 0 && <p className="saved">{t("وفّرت {0} ج.م من التوصيل لأن كل شيء في سلة واحدة.", pounds(saved))}</p>}
     </>
   );
 }

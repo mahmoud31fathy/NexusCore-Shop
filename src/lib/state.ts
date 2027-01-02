@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useSyncExternalStore } from "react";
-import { demo, productById, stores } from "./catalog";
+import { areaById, demo, productById, stores } from "./catalog";
 import { isPromo, MAX_QTY, pickupsOf, price, type Pricing } from "./engine";
 import type { IfMissing, OrderLine, ServerOrder } from "./orders";
 import type { Profile } from "./profile";
@@ -31,6 +31,8 @@ type State = {
   moves: Move[];
   /** The shared basket you are in. Your `cart` is then your part of it. */
   group: string | null;
+  /** The last searches on this device, the newest first. */
+  searched: string[];
   /** A shared basket as the server last sent it, and what went wrong since. Not saved on the device. */
   basket: SharedBasket | null;
   trouble: string | null;
@@ -43,7 +45,7 @@ export const POINTS_VALUE = 500;
 const initial: State = {
   cart: {},
   promo: "",
-  profile: { name: "", phone: "", address: "مدينتي، مجموعة 12، فيلا 14" },
+  profile: { name: "", phone: "", area: "", address: "" },
   orders: null,
   failed: false,
   samples: {},
@@ -53,6 +55,7 @@ const initial: State = {
   earned: 1360,
   moves: [{ id: "welcome", at: 0, text: "رصيد تجريبي", minor: 12750 }],
   group: null,
+  searched: [],
   basket: null,
   trouble: null,
 };
@@ -65,7 +68,7 @@ function read(): State {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? "null") as Partial<State> | null;
     if (!saved) return initial;
     const cart = Object.fromEntries(Object.entries(saved.cart ?? {}).filter(([id, qty]) => productById(id) && Number.isInteger(qty) && qty > 0 && qty <= MAX_QTY));
-    return { ...initial, ...saved, cart, orders: state?.orders ?? null, failed: false, basket: state?.basket ?? null, trouble: null };
+    return { ...initial, ...saved, profile: { ...initial.profile, ...saved.profile }, cart, orders: state?.orders ?? null, failed: false, basket: state?.basket ?? null, trouble: null };
   } catch {
     return initial;
   }
@@ -104,23 +107,25 @@ export function cartLines(cart: State["cart"]): OrderLine[] {
   });
 }
 export const cartCount = (cart: State["cart"]) => Object.values(cart).reduce((sum, qty) => sum + qty, 0);
-export function priceCart(app: Pick<State, "cart" | "promo">) {
+export function priceCart(app: Pick<State, "cart" | "promo"> & { profile: Pick<Profile, "area"> }) {
   const lines = cartLines(app.cart);
-  return lines.length ? price(lines, pickupsOf(stores), demo ? app.promo : "") : null;
+  return lines.length ? price(lines, pickupsOf(stores), areaById(app.profile.area).location, demo ? app.promo : "") : null;
 }
 
 /** What delivery costs when these products are ordered together. */
-export const deliveryFor = (ids: string[]) => priceCart({ cart: Object.fromEntries(ids.map((id) => [id, 1])), promo: "" })!.totals.delivery;
+export const deliveryFor = (ids: string[], area?: string) => priceCart({ cart: Object.fromEntries(ids.map((id) => [id, 1])), promo: "", profile: { area: area ?? "" } })!.totals.delivery;
 
 /** How much less delivery costs than ordering from each shop alone. */
-export function savedOnDelivery(cart: State["cart"], pricing: Pricing) {
+export function savedOnDelivery(cart: State["cart"], pricing: Pricing, area?: string) {
   const lines = cartLines(cart);
-  return pricing.subOrders.reduce((sum, s) => sum + deliveryFor([lines.find((l) => l.storeId === s.storeId)!.productId]), 0) - pricing.totals.delivery;
+  return pricing.subOrders.reduce((sum, s) => sum + deliveryFor([lines.find((l) => l.storeId === s.storeId)!.productId], area), 0) - pricing.totals.delivery;
 }
 
+/** As many of it as one order may hold: the shop's stock, when it counts it. */
+export const mostOf = (id: string) => Math.min(MAX_QTY, productById(id)?.stock ?? MAX_QTY);
 export function setQty(id: string, qty: number) {
   const cart = { ...get().cart };
-  if (qty > 0) cart[id] = Math.min(MAX_QTY, qty);
+  if (qty > 0) cart[id] = Math.min(mostOf(id), qty);
   else delete cart[id];
   set({ cart });
   sync();
@@ -128,14 +133,14 @@ export function setQty(id: string, qty: number) {
 /** Adds several products at once, on top of what is already there. */
 export function addToCart(items: [id: string, qty: number][]) {
   const cart = { ...get().cart };
-  for (const [id, qty] of items) cart[id] = Math.min(MAX_QTY, (cart[id] ?? 0) + qty);
+  for (const [id, qty] of items) cart[id] = Math.min(mostOf(id), (cart[id] ?? 0) + qty);
   set({ cart });
   sync();
 }
 /** Puts what is still sold of an old order in the basket, at today's prices, next to what is already there. */
 export function orderAgain(order: Order) {
   // A shared order can hold more of one thing than one person may add.
-  set({ cart: { ...get().cart, ...Object.fromEntries(order.lines.filter((l) => productById(l.productId)).map((l) => [l.productId, Math.min(MAX_QTY, l.qty)])) } });
+  set({ cart: { ...get().cart, ...Object.fromEntries(order.lines.filter((l) => productById(l.productId)).map((l) => [l.productId, Math.min(mostOf(l.productId), l.qty)])) } });
   sync();
 }
 export function applyPromo(code: string) {
@@ -143,9 +148,16 @@ export function applyPromo(code: string) {
   set({ promo: ok ? code.trim() : "" });
   return ok;
 }
+/** The price of delivery follows at once, for everyone in a shared basket too. */
+export function setArea(area: string) {
+  saveProfile({ ...get().profile, area });
+  sync();
+}
 export const saveProfile = (profile: Profile) => set({ profile });
-/** After signing out, the next person on this device sees no name, address or orders. */
-export const forgetCustomer = () => set({ profile: initial.profile, orders: null, group: null, basket: null });
+/** After signing out, the next person on this device sees no name, address, orders or searches. */
+export const forgetCustomer = () => set({ profile: initial.profile, orders: null, group: null, basket: null, searched: [] });
+export const rememberSearch = (text: string) => set({ searched: [text, ...get().searched.filter((s) => s !== text)].slice(0, 6) });
+export const forgetSearches = () => set({ searched: [] });
 
 /** Works on plain http too, where crypto.randomUUID is missing. */
 export const newId = () => Array.from(crypto.getRandomValues(new Uint32Array(4)), (n) => n.toString(36)).join("");
@@ -198,21 +210,21 @@ export function useOrders() {
 }
 
 /** `accepted` runs just before the basket is emptied. */
-export async function placeOrder(requestId: string, profile: Profile, useWallet: boolean, ifMissing: IfMissing, accepted: () => void): Promise<{ id?: string; changed?: boolean; tooMany?: boolean }> {
+export async function placeOrder(requestId: string, profile: Profile, useWallet: boolean, ifMissing: IfMissing, accepted: () => void): Promise<{ id?: string; /** The server's reason. */ error?: string }> {
   const { cart, promo, group, basket } = get();
-  const full = group ? basket?.pricing : priceCart({ cart, promo: "" });
-  const shown = group ? full : priceCart({ cart, promo });
-  if (!full || !shown) return { changed: true };
-  let response: Response;
-  let order: ServerOrder | undefined;
+  const full = group ? basket?.pricing : priceCart({ cart, promo: "", profile });
+  const shown = group ? full : priceCart({ cart, promo, profile });
+  if (!full || !shown) return { error: "prices_changed" };
+  let answer: { order?: ServerOrder; error?: string };
   try {
     const known = Object.fromEntries(cartLines(cart).map((l) => [l.productId, l.qty]));
-    response = await fetch("/api/orders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ requestId, ...(group ? { basket: group } : { cart: known }), profile, ifMissing, total: full.totals.total }) });
-    order = ((await response.json()) as { order?: ServerOrder }).order;
+    const response = await fetch("/api/orders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ requestId, ...(group ? { basket: group } : { cart: known }), profile, ifMissing, total: full.totals.total }) });
+    answer = (await response.json()) as typeof answer;
   } catch {
     return {};
   }
-  if (!order) return { changed: response.status === 409, tooMany: response.status === 429 };
+  const { order, error } = answer;
+  if (!order) return { error };
   const app = get();
   const walletUsed = demo && useWallet ? Math.min(app.walletMinor, shown.totals.total) : 0;
   const sample: Sample = { walletUsed, ...(demo && promo && !group && { pricing: shown }) };

@@ -17,7 +17,7 @@ export async function POST(request: Request, { params }: Props) {
   return answer(result);
 }
 
-/** Saves this person's own part. Body: { cart }. */
+/** Saves this person's own part. Body: { cart }, and from the host { area }. */
 export async function PUT(request: Request, { params }: Props) {
   const customer = await visitor();
   return answer(customer ? await baskets().save((await params).id, customer.id, await request.json().catch(() => null)) : { error: "not_found" });

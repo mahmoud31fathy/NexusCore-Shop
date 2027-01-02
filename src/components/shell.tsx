@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { brand } from "@/lib/brand";
 import { productById } from "@/lib/catalog";
 import { cartCount, priceCart, useApp } from "@/lib/state";
 import { useShared } from "@/lib/together-state";
@@ -11,11 +10,12 @@ import { Icon } from "./art";
 import { Basket, fillFor } from "./basket";
 import { PrefsButtons, useT } from "./prefs";
 import { Money } from "./ui";
+import { Wordmark } from "./wordmark";
 
 const tabs = [
   { href: "/", label: "الرئيسية", icon: "home" },
   { href: "/offers", label: "عروض", icon: "tag" },
-  { href: "/cart", label: "السلة المجمعة", icon: "bag" },
+  { href: "/cart", label: "السلة المجمّعة", icon: "bag" },
   { href: "/search", label: "استكشف", icon: "search" },
   { href: "/account", label: "حسابي", icon: "user" },
 ] as const;
@@ -28,7 +28,7 @@ export function Nav() {
   if (path.startsWith("/staff") || path.startsWith("/admin")) return null;
   return (
     <div className={path !== "/cart" && tabs.some((tab) => tab.href === path) ? "nav" : "nav inner"}>
-      <Link className="wordmark" href="/" translate="no"><img src="/icon.svg" alt="" width="36" height="36" />{brand.name}</Link>
+      <Link className="wordmark" href="/"><Wordmark height={34} /></Link>
       <nav aria-label={t("التنقل")}>
         {tabs.map((tab) => (
           <Link key={tab.href} href={tab.href} aria-current={path === tab.href ? "page" : undefined}>
@@ -57,15 +57,15 @@ export function TripBar() {
     return (
       <Link className="tripbar" href={`/together/${shared.id}`}>
         <Basket light fill={fillFor(cartCount(app.cart))} goods={Object.keys(app.cart).flatMap((id) => productById(id)?.art ?? [])} />
-        <span className="grow"><b>{t("باسكت {0}", shared.host)}</b><small>{shared.order ? t("اتطلب! شوف حصتك") : membersCount(shared.count, t.lang)}</small></span>
+        <span className="grow"><b>{t("سلة {0}", shared.host)}</b><small>{shared.order ? t("تم الطلب! اعرف حصتك") : membersCount(shared.count, t.lang)}</small></span>
         {shared.pricing && <Money minor={shared.order ? (shared.people.find((p) => p.you)?.share.total ?? 0) : shared.pricing.totals.total} />}
       </Link>
     );
   if (!cart || !here) return null;
   return (
-    <Link className="tripbar" href="/cart" aria-label={t("الباسكت، {0}", storesCount(cart.subOrders.length, t.lang))}>
+    <Link className="tripbar" href="/cart" aria-label={t("السلة، {0}", storesCount(cart.subOrders.length, t.lang))}>
       <Basket light fill={fillFor(cartCount(app.cart))} goods={Object.keys(app.cart).flatMap((id) => productById(id)?.art ?? [])} />
-      <span className="grow"><b>{t("الباسكت")}</b><small>{storesCount(cart.subOrders.length, t.lang)}</small></span>
+      <span className="grow"><b>{t("السلة")}</b><small>{storesCount(cart.subOrders.length, t.lang)}</small></span>
       <Money minor={cart.totals.total} />
     </Link>
   );

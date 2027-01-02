@@ -1,5 +1,5 @@
 import { cookies } from "next/headers";
-import { adminPass, answer, isAdminKey, safeCookie, tooMany } from "@/lib/api";
+import { answer, isAdminKey, safeCookie, sessions, tooMany } from "@/lib/api";
 import { database } from "@/lib/db";
 import { checkEmail } from "@/lib/profile";
 import { team } from "@/lib/team";
@@ -15,15 +15,15 @@ export async function POST(request: Request) {
   const worker = owner ? undefined : await team(database()).find(password, email);
   if (!owner && !worker) return answer({ error: "wrong_code" });
   const jar = await cookies();
-  jar.set(owner ? "admin" : "staff", owner ? adminPass() : password.trim(), safeCookie(request, 2592000));
-  jar.delete(owner ? "staff" : "admin");
+  jar.set("desk", await sessions().start(worker), safeCookie(request, 2592000));
   return answer({ home: owner || worker?.role === "admin" ? "/admin" : "/staff" });
 }
 
 /** Signs this device out. */
 export async function DELETE() {
   const jar = await cookies();
-  jar.delete("staff");
-  jar.delete("admin");
+  const token = jar.get("desk")?.value;
+  if (token) await sessions().end(token);
+  jar.delete("desk");
   return answer({ ok: true });
 }

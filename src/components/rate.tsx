@@ -25,7 +25,7 @@ export function Rate({ order }: { order: Order }) {
   }
   return (
     <section className="panel">
-      <h2>{t("إيه رأيك في المحلات؟")}</h2>
+      <h2>{t("ما رأيك في المتاجر؟")}</h2>
       {Object.keys(order.stops).map((id) => (
         <fieldset key={id} className="rate">
           <legend className="sr">{t("تقييم {0}", t(order.shops[id]))}</legend>
@@ -40,8 +40,8 @@ export function Rate({ order }: { order: Order }) {
           </span>
         </fieldset>
       ))}
-      <p className="soft" role="status">{Object.values(stars).every(Boolean) && t("شكرًا، تقييمك وصل.")}</p>
-      {failed && <p className="error" role="alert">{t("التقييم ماتسجلش. اتأكد من النت وجرّب تاني.")}</p>}
+      <p className="soft" role="status">{Object.values(stars).every(Boolean) && t("شكرًا، وصلنا تقييمك.")}</p>
+      {failed && <p className="error" role="alert">{t("لم يُسجَّل التقييم. تحقق من الإنترنت وحاول مرة أخرى.")}</p>}
     </section>
   );
 }

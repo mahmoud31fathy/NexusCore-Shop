@@ -9,7 +9,7 @@ import { Logo } from "@/components/logo";
 import { Bill } from "@/components/bill";
 import { useT } from "@/components/prefs";
 import { Rate } from "@/components/rate";
-import { Empty, TopBar } from "@/components/ui";
+import { Empty, placeOf, TopBar } from "@/components/ui";
 import { productById } from "@/lib/catalog";
 import type { OrderLine } from "@/lib/orders";
 import { cancelOrder, useOrders } from "@/lib/state";
@@ -19,11 +19,11 @@ import { canCancel, collected, riderPosition, type StopStatus } from "@/lib/trac
 const artsOf = (lines: OrderLine[]) => lines.flatMap((l) => productById(l.productId)?.art ?? []);
 
 const words: Record<StopStatus, string> = {
-  placed: "بنأكد مع المحل",
-  preparing: "بيجهّز طلبك",
-  ready: "جاهز، والمندوب قرّب",
-  picked_up: "بقى في الباسكت",
-  delivered: "وصل",
+  placed: "نؤكد الطلب مع المتجر",
+  preparing: "يجهّز طلبك",
+  ready: "جاهز، والمندوب يقترب",
+  picked_up: "أصبح في السلة",
+  delivered: "تم التوصيل",
 };
 
 function Trip({ stops, shops, lines, statuses, home }: { stops: string[]; shops: Record<string, string>; lines: OrderLine[]; statuses: StopStatus[]; home: string }) {
@@ -32,7 +32,7 @@ function Trip({ stops, shops, lines, statuses, home }: { stops: string[]; shops:
   const arrived = at >= stops.length;
   const top = `max(20px, ${((at + 0.5) / (stops.length + 1)) * 100}%)`;
   return (
-    <section className="trip" aria-label={t("رحلة الباسكت")} style={{ "--at": top, "--first": `${50 / (stops.length + 1)}%` } as CSSProperties}>
+    <section className="trip" aria-label={t("رحلة السلة")} style={{ "--at": top, "--first": `${50 / (stops.length + 1)}%` } as CSSProperties}>
       <i className="rider"><Basket light fill={statuses.filter(collected).length / stops.length} /></i>
       <ol>
         {stops.map((id, i) => {
@@ -45,7 +45,7 @@ function Trip({ stops, shops, lines, statuses, home }: { stops: string[]; shops:
             </li>
           );
         })}
-        <li className={arrived ? "done" : ""}><div><h3>{t(arrived ? "وصل عندك" : "بيتك")}</h3><p>{home}</p></div><i className="stop end"><Icon name="home" size={20} weight={2.2} /></i></li>
+        <li className={arrived ? "done" : ""}><div><h3>{t(arrived ? "وصل إليك" : "منزلك")}</h3><p>{home}</p></div><i className="stop end"><Icon name="home" size={20} weight={2.2} /></i></li>
       </ol>
     </section>
   );
@@ -57,8 +57,8 @@ export function OrderView({ id }: { id: string }) {
   const [asking, setAsking] = useState(false);
   const order = orders?.find((o) => o.id === id);
 
-  if (!orders) return <><TopBar title={t("متابعة الطلب")} back="/orders" /><main className="page">{failed && <Empty title={t("مش قادرين نجيب طلباتك")} text={t("اتأكد من النت، وهنجرّب تاني لوحدنا.")} />}</main></>;
-  if (!order) return <><TopBar title={t("متابعة الطلب")} back="/orders" /><main className="page"><Empty title={t("مش لاقيين الطلب ده")} text={t("الطلب بيظهر على الجهاز اللي اتطلب منه، أو بعد ما تدخل حسابك.")} href="/orders" action={t("شوف طلباتك")} /></main></>;
+  if (!orders) return <><TopBar title={t("متابعة الطلب")} back="/orders" /><main className="page">{failed && <Empty title={t("تعذّر تحميل طلباتك")} text={t("تحقق من الإنترنت، وسنعيد المحاولة تلقائيًا.")} />}</main></>;
+  if (!order) return <><TopBar title={t("متابعة الطلب")} back="/orders" /><main className="page"><Empty title={t("لم نجد هذا الطلب")} text={t("يظهر الطلب على الجهاز الذي أُرسل منه، أو بعد تسجيل الدخول إلى حسابك.")} href="/orders" action={t("عرض طلباتك")} /></main></>;
 
   const delivered = order.status === "delivered";
   // Shops already collected, over all the riders of the order.
@@ -70,24 +70,25 @@ export function OrderView({ id }: { id: string }) {
       <main className="page">
         <div className="between">
         <div className="eta" role="status">
-          {cancelled ? <h2>{t("الطلب اتلغى")}</h2> : delivered ? <><h2>{t("الباسكت وصل!")}</h2><p>{t("بالهنا والشفا.")}</p>{order.points > 0 && <p>{t("كسبت {0} من الطلب ده.", pointsCount(order.points, t.lang))}</p>}</> : <><p>{t("الباسكت يوصلك خلال")}</p><h2>{minutesCount(order.minutes, t.lang)}</h2></>}
+          {cancelled ? <h2>{t("أُلغي الطلب")}</h2> : delivered ? <><h2>{t("وصلت السلة!")}</h2><p>{t("بالهناء والشفاء.")}</p>{order.points > 0 && <p>{t("ربحت {0} من هذا الطلب.", pointsCount(order.points, t.lang))}</p>}</> : <><p>{t("تصلك السلة خلال")}</p><h2>{minutesCount(order.minutes, t.lang)}</h2></>}
         </div>
         {!cancelled && <Basket fill={inside.length / order.pricing.subOrders.length} goods={artsOf(order.lines.filter((l) => inside.includes(l.storeId)))} />}
         </div>
         {delivered && <Rate order={order} />}
-        {!cancelled && order.pricing.trips.map((stops) => <Trip key={stops.join()} stops={stops} shops={order.shops} lines={order.lines} statuses={stops.map((id) => order.stops[id])} home={t(order.profile.address)} />)}
-        {!cancelled && !delivered && <div className="code"><div><b>{t("كود الاستلام")}</b><p>{t("قوله للمندوب عند الباب بس")}</p></div><bdi dir="ltr">{order.code}</bdi></div>}
+        {!cancelled && order.pricing.trips.map((stops) => <Trip key={stops.join()} stops={stops} shops={order.shops} lines={order.lines} statuses={stops.map((id) => order.stops[id])} home={placeOf(t, order.profile)} />)}
+        {!cancelled && !delivered && order.rider && <p>{t("مندوبك: {0}", order.rider)}</p>}
+        {!cancelled && !delivered && <div className="code"><div><b>{t("رمز الاستلام")}</b><p>{t("أخبر به المندوب عند الباب فقط")}</p></div><bdi dir="ltr">{order.code}</bdi></div>}
         {order.status === "active" && canCancel(Object.values(order.stops)) && (asking ? (
           <div className="panel" role="group" aria-label={t("تأكيد الإلغاء")}>
-            <b>{t("تلغي الطلب كله؟")}</b>
-            <div className="pair"><button className="btn danger" onClick={() => cancelOrder(order.id)}>{t("ألغي الطلب")}</button><button className="btn quiet" onClick={() => setAsking(false)}>{t("سيبه")}</button></div>
+            <b>{t("هل تريد إلغاء الطلب كله؟")}</b>
+            <div className="pair"><button className="btn danger" onClick={() => cancelOrder(order.id)}>{t("إلغاء الطلب")}</button><button className="btn quiet" onClick={() => setAsking(false)}>{t("تراجع")}</button></div>
           </div>
         ) : <button className="btn quiet center" onClick={() => setAsking(true)}>{t("إلغاء الطلب")}</button>)}
-        <section className="panel"><h2>{t("اللي طلبته")}</h2><ul className="items">{order.lines.map((l) => <li key={l.productId}>{l.gone ? <><s>{t(l.name)}</s><span className="soft">{t("خلصت، ومش محسوبة")}</span></> : <><span>{t(l.name)}</span><bdi>× {l.qty}</bdi></>}</li>)}</ul></section>
+        <section className="panel"><h2>{t("ما طلبته")}</h2><ul className="items">{order.lines.map((l) => <li key={l.productId}>{l.gone ? <><s>{t(l.name)}</s><span className="soft">{t("نفد، ولم يُحتسب")}</span></> : <><span>{t(l.name)}</span><bdi>× {l.qty}</bdi></>}</li>)}</ul></section>
         <Bill pricing={order.pricing} wallet={order.walletUsed} />
-        {order.basket && <Link className="btn quiet" href={`/together/${order.basket}`}>{t("مين هيدفع كام؟")}</Link>}
+        {order.basket && <Link className="btn quiet" href={`/together/${order.basket}`}>{t("كم يدفع كل شخص؟")}</Link>}
         {order.status !== "active" && <Again order={order} />}
-        {order.demo && !cancelled && !delivered && <p className="note">{t("عرض تجريبي: الباسكت بيتحرك أسرع من الحقيقي.")}</p>}
+        {order.demo && !cancelled && !delivered && <p className="note">{t("عرض تجريبي: تتحرك السلة أسرع من الواقع.")}</p>}
       </main>
     </>
   );

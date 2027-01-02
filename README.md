@@ -1,18 +1,18 @@
 <div align="center">
 
-<img src="src/app/icon.svg" width="96" alt="Basket logo">
+<img src="src/app/icon.png" width="120" alt="Catchy logo">
 
-# Basket · باسكت
+# Catchy
 
-**Order from many shops. One basket, one rider, one bill.**
+**Catch all you need in one order. Many shops, one rider, one bill.**
 
 [**Open the live app**](https://nexus-core-shop.vercel.app) &nbsp;·&nbsp; [Setup](docs/setup.md) &nbsp;·&nbsp; [API](docs/api.md)
 
-<img src="docs/images/desktop.png" alt="Basket home page in English on a laptop">
+<img src="docs/images/desktop.png" alt="Catchy home page in English on a laptop">
 
 </div>
 
-Basket is a delivery web app for Madinaty and El Shorouk. Dinner, groceries, coffee, bread and pharmacy items from different shops go in the same basket, and nearby shops share one delivery trip.
+Catchy is a delivery web app for Madinaty, El Shorouk, Badr, El Rehab and Fifth Settlement. Dinner, groceries, coffee, bread and pharmacy items from different shops go in the same basket, and nearby shops share one delivery trip.
 
 ## Screenshots
 
@@ -25,6 +25,8 @@ Basket is a delivery web app for Madinaty and El Shorouk. Dinner, groceries, cof
 **For customers**
 
 - **One basket, many shops**, with the delivery cost worked out by trip and the saving shown.
+- **Search** by section or kind of food, with recent and most searched items. It knows everyday and formal Arabic words.
+- **Deals:** discounted prices in every shop, and a banner that moves between offers.
 - **Written list:** type or paste a shopping list, and it finds the products across all shops.
 - **Shared basket:** send a link, everyone adds from their own phone and sees what they owe.
 - **Live order tracking**, with a delivery code for the rider.
@@ -34,7 +36,7 @@ Basket is a delivery web app for Madinaty and El Shorouk. Dinner, groceries, cof
 **For the team**
 
 - **Shops** see only their part of each order, and mark it preparing or ready.
-- **Riders** see the stops, the address and the cash to collect.
+- **Riders** take an order, then see its stops, the address and the cash to collect.
 - **Admins** manage shops, products, prices and staff logins.
 
 ## Built with
@@ -69,4 +71,4 @@ You need Node 22.18 or newer and a Supabase project.
 
 ## Not included yet
 
-Payment is cash on delivery. Online payment, discount codes, wallet and points are not on the server yet, and the shops, prices and starting star ratings are samples.
+Payment is cash on delivery. Online payment, discount codes, wallet and points are not on the server yet, and the shops, prices, discounts, first "most searched" items and starting star ratings are samples.

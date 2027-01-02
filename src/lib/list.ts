@@ -7,11 +7,13 @@ export type Wanted = { text: string; qty: number; options: Product[] };
 
 const numbers = ["واحد|one", "اتنين|اثنين|two", "تلاته|ثلاثه|تلات|three", "اربعه|اربع|four", "خمسه|خمس|five", "سته|ست|six", "سبعه|سبع|seven", "تمانيه|تمنيه|ثمانيه|تمن|eight", "تسعه|تسع|nine", "عشره|عشر|ten"].map((w) => w.split("|"));
 const small = /^(جرام|جم|مللي|مل|g|gm|gram|grams|ml)$/;
-const filler = /^(x|×|عايز|عاوز|محتاج|هات|من|كيلو|كيس|اكياس|علبه|علب|ازازه|ازايز|كرتونه|برطمان|قطعه|قطع|حبه|لتر|نص|ربع|جرام|جم|مللي|مل|a|an|the|of|some|half|kg|kilo|kilos|bag|bags|pack|packs|bottle|bottles|box|can|cans|litre|litres|liter|liters|g|gm|gram|grams|ml|pcs|pieces)$/;
-const same: Record<string, string> = { "ارز": "رز", "ميه": "مياه", "مايه": "مياه", "ماء": "مياه", "حليب": "لبن", "خبز": "عيش", "سندوتش": "ساندوتش" };
+const filler = /^(x|×|عايز|عاوز|محتاج|هات|اريد|احتاج|من|كيلو|كيس|اكياس|علبه|علب|ازازه|ازايز|كرتونه|برطمان|عبوه|قطعه|قطع|حبه|لتر|نص|نصف|ربع|جرام|جم|مللي|مل|a|an|the|of|some|half|kg|kilo|kilos|bag|bags|pack|packs|bottle|bottles|box|can|cans|litre|litres|liter|liters|g|gm|gram|grams|ml|pcs|pieces)$/;
+const same: Record<string, string> = { "ارز": "رز", "ميه": "مياه", "مايه": "مياه", "ماء": "مياه", "حليب": "لبن", "خبز": "عيش", "سندوتش": "ساندوتش", "شطيره": "ساندوتش", "شطائر": "ساندوتش", "دجاج": "فراخ", "معكرونه": "مكرونه", "بلبن": "بالحليب", "باللبن": "بالحليب", "كحك": "كعك", "فرنساوي": "فرنسيه", "لزق": "لاصق", "وش": "وجه", "قرص": "اقراص", "ترمومتر": "ميزان", "فريش": "طازج", "عصاير": "عصائر" };
 
 const wordsOf = (text: string) =>
   normalize(text).split(/[^\p{L}\p{N}.×]+/u).filter(Boolean).map((w) => w.replace(/^ال(?=..)/, "")).map((w) => (Object.hasOwn(same, w) ? same[w] : w));
+/** Text with the everyday and the formal word for a thing made one, like عيش and خبز. */
+export const plain = (text: string) => wordsOf(text).join(" ");
 /** The same word, or one with a single letter more, like موز and موزة. */
 const alike = (a: string, b: string) => a === b || (Math.min(a.length, b.length) > 2 && Math.abs(a.length - b.length) === 1 && (a.startsWith(b) || b.startsWith(a)));
 

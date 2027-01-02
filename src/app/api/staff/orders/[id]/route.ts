@@ -1,6 +1,6 @@
 import { answer, atDesk, orders, tooMany } from "@/lib/api";
 
-/** Body: { storeId, status }, { storeId, gone: productId } or { status: "cancelled" }. "delivered" also needs the customer's `code`. */
+/** Body: { claim: true or false } for a rider, { storeId, status }, { storeId, gone: productId } or { status: "cancelled" }. "delivered" also needs the customer's `code`. */
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const worker = await atDesk();
   if (!worker) return answer({ error: "not_found" });

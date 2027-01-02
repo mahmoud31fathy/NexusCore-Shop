@@ -12,8 +12,8 @@ export function Again({ order }: { order: Order }) {
   const sold = order.lines.filter((l) => productById(l.productId)).length;
   return (
     <div className="again">
-      {sold > 0 && <button className="btn quiet" onClick={() => { orderAgain(order); router.push("/cart"); }}>{t("اطلب تاني")}</button>}
-      {sold < order.lines.length && <p className="soft">{t(sold ? "في أصناف من الطلب ده مش متاحة دلوقتي." : "أصناف الطلب ده مش متاحة دلوقتي.")}</p>}
+      {sold > 0 && <button className="btn quiet" onClick={() => { orderAgain(order); router.push("/cart"); }}>{t("اطلب مرة أخرى")}</button>}
+      {sold < order.lines.length && <p className="soft">{t(sold ? "بعض أصناف هذا الطلب غير متاحة الآن." : "أصناف هذا الطلب غير متاحة الآن.")}</p>}
     </div>
   );
 }

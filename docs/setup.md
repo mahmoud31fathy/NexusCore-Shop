@@ -52,11 +52,16 @@ In the Supabase dashboard, under Authentication:
 
 People at work sign in at `/staff/login` with their email and a password made by an admin at `/admin/team`. The password is shown once and only a hash of it is stored. A new password or removing the person signs out all their devices at once.
 
-At `/staff`, a shop sees only its own part of each order and marks it as preparing or ready. A rider sees every active order with the customer, address and cash, and collects, delivers with the customer's code, or cancels. Riders are not assigned to orders yet, so each one sees them all. Admins see everything. New orders appear within 5 seconds.
+At `/staff`, a shop sees only its own part of each order and marks it as preparing or ready. A rider sees the orders nobody took and the area each one goes to. After taking one, they see the customer, address and cash, collect what the shops have packed, and deliver with the customer's code. No other rider sees that order any more. Admins see everything, with the history of who did what, and can free an order for another rider. New orders appear within 5 seconds.
 
 ## Admin screen
 
 Sign in at `/staff/login` as an admin to add and edit shops, products and prices. Changes reach customers at once; orders already placed keep their names and prices. Nothing is deleted: untick "On sale" or "Visible to customers" to hide it. A new shop shows once it has a product on sale.
+
+- **Stock** is optional. When a product has a number, orders lower it and it goes off sale at 0.
+- **Opening hours** are optional, in Cairo time. A closed shop still shows, but takes no orders.
+- **Areas** set the delivery price, from the shop to the centre of the customer's area. They are in the `areas` table; correct their places there.
+- **A shop's own system** can send products and receive orders. Create its key at the bottom of the shop's page, and give its developer the [connection guide](api.md#connect-a-shops-system).
 
 The owner signs in with any email and `ADMIN_KEY` as the password, then adds the other admins at `/admin/team`.
 

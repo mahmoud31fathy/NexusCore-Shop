@@ -7,13 +7,13 @@ import { checkEmail, checkPassword } from "@/lib/profile";
 import { Icon } from "./art";
 import { useT } from "./prefs";
 
-export const offline = "مفيش اتصال بالسيرفر. اتأكد من النت وجرّب تاني.";
+export const offline = "تعذّر الاتصال بالخادم. تحقق من الإنترنت وحاول مرة أخرى.";
 const problems: Record<string, string> = {
-  bad_request: "راجع الإيميل وكلمة السر.", too_many: "محاولات كتير. استنى شوية وجرّب تاني.",
-  no_email: "حصلت مشكلة عندنا. اطلب كود جديد وجرّب تاني.",
+  bad_request: "راجع البريد الإلكتروني وكلمة المرور.", too_many: "محاولات كثيرة. انتظر قليلًا ثم حاول مرة أخرى.",
+  no_email: "حدثت مشكلة لدينا. اطلب رمزًا جديدًا وحاول مرة أخرى.",
 };
-const badEmail = "اكتب إيميل صحيح، زي name@example.com.";
-const badPassword = "كلمة السر لازم تكون 8 حروف أو أكتر.";
+const badEmail = "اكتب بريدًا إلكترونيًا صحيحًا، مثل name@example.com.";
+const badPassword = "يجب أن تتكون كلمة المرور من 8 أحرف أو أكثر.";
 
 /** Undefined when it worked, otherwise the server's reason. */
 async function send(body: object): Promise<string | undefined> {
@@ -24,16 +24,16 @@ async function send(body: object): Promise<string | undefined> {
 const focus = (form: HTMLFormElement, name: string) => (form.elements.namedItem(name) as HTMLInputElement).focus();
 
 export function EmailField({ invalid }: { invalid: boolean }) {
-  return <label className="field"><span>{useT()("الإيميل")}</span><input name="email" type="email" autoComplete="email" maxLength={254} dir="ltr" required aria-invalid={invalid} aria-describedby="form-error" /></label>;
+  return <label className="field"><span>{useT()("البريد الإلكتروني")}</span><input name="email" type="email" autoComplete="email" maxLength={254} dir="ltr" required aria-invalid={invalid} aria-describedby="form-error" /></label>;
 }
 export function PasswordField({ isNew, invalid }: { isNew?: boolean; invalid: boolean }) {
   const t = useT();
   const [shown, setShown] = useState(false);
   return (
     <div className="field password">
-      <label htmlFor="password">{t(isNew ? "كلمة السر (8 حروف أو أكتر)" : "كلمة السر")}</label>
+      <label htmlFor="password">{t(isNew ? "كلمة المرور (8 أحرف أو أكثر)" : "كلمة المرور")}</label>
       <input id="password" name="password" type={shown ? "text" : "password"} autoComplete={isNew ? "new-password" : "current-password"} maxLength={72} dir="ltr" required aria-invalid={invalid} aria-describedby="form-error" />
-      <button type="button" className="link" aria-label={t(shown ? "اخفي كلمة السر" : "اظهر كلمة السر")} onClick={() => setShown(!shown)}><Icon name={shown ? "eyeOff" : "eye"} /></button>
+      <button type="button" className="link" aria-label={t(shown ? "إخفاء كلمة المرور" : "إظهار كلمة المرور")} onClick={() => setShown(!shown)}><Icon name={shown ? "eyeOff" : "eye"} /></button>
     </div>
   );
 }
@@ -57,7 +57,7 @@ export function LoginForm() {
     const error = await send({ step: "login", email, password });
     setBusy(false);
     if (!error) return enter();
-    setProblem(error === "wrong_code" ? "الإيميل أو كلمة السر مش صحيحة." : problems[error] ?? offline);
+    setProblem(error === "wrong_code" ? "البريد الإلكتروني أو كلمة المرور غير صحيحة." : problems[error] ?? offline);
     focus(form, "password");
   }
   return (
@@ -66,7 +66,7 @@ export function LoginForm() {
       <PasswordField invalid={!!problem} />
       <p className="error" id="form-error" role="alert">{problem && t(problem)}</p>
       <button className="btn" disabled={busy}>{t("دخول")}</button>
-      <div className="between"><Link className="link" href="/forgot">{t("نسيت كلمة السر؟")}</Link><Link className="link" href="/register">{t("اعمل حساب جديد")}</Link></div>
+      <div className="between"><Link className="link" href="/forgot">{t("هل نسيت كلمة المرور؟")}</Link><Link className="link" href="/register">{t("إنشاء حساب جديد")}</Link></div>
     </form>
   );
 }
@@ -94,7 +94,7 @@ export function CodeForm({ forgot }: { forgot?: boolean }) {
     setResent(false);
     const error = await send(body);
     setBusy(false);
-    if (error) setProblem(error === "wrong_code" ? "الكود مش صحيح أو وقته خلص." : problems[error] ?? offline);
+    if (error) setProblem(error === "wrong_code" ? "الرمز غير صحيح أو انتهت صلاحيته." : problems[error] ?? offline);
     return !error;
   }
   async function start(e: React.SubmitEvent<HTMLFormElement>) {
@@ -115,15 +115,15 @@ export function CodeForm({ forgot }: { forgot?: boolean }) {
   if (typed)
     return (
       <form key="code" className="panel" onSubmit={confirm} noValidate>
-        <p>{t("بعتنا رسالة على {0}. دوس على الزرار اللي فيها، أو اكتب الكود هنا. لو مش لاقيها، بص في الرسايل غير المرغوبة.", typed.email)}</p>
-        <label className="field"><span>{t("الكود")}</span><input className="code" name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={10} dir="ltr" autoFocus aria-invalid={!!problem} aria-describedby="form-error" /></label>
+        <p>{t("أرسلنا رسالة إلى {0}. اضغط على الزر الموجود فيها، أو اكتب الرمز هنا. إن لم تجدها، فابحث في الرسائل غير المرغوب فيها.", typed.email)}</p>
+        <label className="field"><span>{t("الرمز")}</span><input className="code" name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={10} dir="ltr" autoFocus aria-invalid={!!problem} aria-describedby="form-error" /></label>
         <p className="error" id="form-error" role="alert">{problem && t(problem)}</p>
         <button className="btn" disabled={busy}>{t("تأكيد")}</button>
         <div className="between">
-          <button type="button" className="link" disabled={busy} onClick={async () => setResent(await call({ step: "register", ...typed }))}>{t("ابعت كود جديد")}</button>
-          <button type="button" className="link" disabled={busy} onClick={() => { setTyped(null); setProblem(""); setResent(false); }}>{t("غيّر الإيميل")}</button>
+          <button type="button" className="link" disabled={busy} onClick={async () => setResent(await call({ step: "register", ...typed }))}>{t("إرسال رمز جديد")}</button>
+          <button type="button" className="link" disabled={busy} onClick={() => { setTyped(null); setProblem(""); setResent(false); }}>{t("تغيير البريد الإلكتروني")}</button>
         </div>
-        <p role="status">{resent && t("بعتنا كود جديد.")}</p>
+        <p role="status">{resent && t("أرسلنا رمزًا جديدًا.")}</p>
       </form>
     );
   return (
@@ -131,8 +131,8 @@ export function CodeForm({ forgot }: { forgot?: boolean }) {
       <EmailField invalid={problem === badEmail} />
       <PasswordField isNew invalid={problem === badPassword} />
       <p className="error" id="form-error" role="alert">{problem && t(problem)}</p>
-      <button className="btn" disabled={busy}>{t(forgot ? "احفظ كلمة السر الجديدة" : "اعمل حساب")}</button>
-      <Link className="link center" href="/login">{t(forgot ? "رجوع لتسجيل الدخول" : "عندك حساب؟ سجّل دخولك")}</Link>
+      <button className="btn" disabled={busy}>{t(forgot ? "حفظ كلمة المرور الجديدة" : "إنشاء حساب")}</button>
+      <Link className="link center" href="/login">{t(forgot ? "العودة إلى تسجيل الدخول" : "هل لديك حساب؟ سجّل الدخول")}</Link>
     </form>
   );
 }
@@ -175,15 +175,15 @@ export function ConfirmLink() {
   if (state === "failed")
     return (
       <div className="panel">
-        <p>{t("اللينك ده ناقص، أو اتستخدم قبل كده، أو وقته خلص.")}</p>
-        <Link className="btn" href="/login">{t("سجّل دخولك")}</Link>
-        <Link className="link center" href="/forgot">{t("ابعت لينك جديد")}</Link>
+        <p>{t("هذا الرابط غير مكتمل، أو استُخدم من قبل، أو انتهت صلاحيته.")}</p>
+        <Link className="btn" href="/login">{t("تسجيل الدخول للمتابعة")}</Link>
+        <Link className="link center" href="/forgot">{t("إرسال رابط جديد")}</Link>
       </div>
     );
   if (state === "password")
     return (
       <form className="panel" onSubmit={(e) => { e.preventDefault(); const typed = new FormData(e.currentTarget).get("password"); if (checkPassword(typed)) finish(String(typed)); else { setProblem(badPassword); focus(e.currentTarget, "password"); } }} noValidate>
-        <p>{t("فاضل خطوة: اختار كلمة سر لحساب {0}.", address)}</p>
+        <p>{t("بقيت خطوة واحدة: اختر كلمة مرور لحساب {0}.", address)}</p>
         <PasswordField isNew invalid={!!problem} />
         <p className="error" id="form-error" role="alert">{problem && t(problem)}</p>
         <button className="btn" disabled={busy}>{t("تأكيد")}</button>
@@ -191,8 +191,8 @@ export function ConfirmLink() {
     );
   return (
     <div className="panel">
-      <p role="status">{!problem && t("ثانية واحدة، بنأكد إيميلك..")}</p>
-      {problem && <><p className="error" role="alert">{t(problem)}</p><button className="btn" disabled={busy} onClick={() => { setProblem(""); finish(); }}>{t("جرّب تاني")}</button></>}
+      <p role="status">{!problem && t("لحظة واحدة، نؤكد بريدك الإلكتروني..")}</p>
+      {problem && <><p className="error" role="alert">{t(problem)}</p><button className="btn" disabled={busy} onClick={() => { setProblem(""); finish(); }}>{t("حاول مرة أخرى")}</button></>}
     </div>
   );
 }

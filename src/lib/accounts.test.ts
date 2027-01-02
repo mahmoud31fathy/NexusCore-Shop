@@ -27,7 +27,7 @@ const supabase = (async (url: string, init: RequestInit) => {
 }) as typeof fetch;
 const secret = "correct horse";
 const auth = { url: "https://auth.test", key: "k" };
-const order = (requestId: string) => ({ requestId, cart: { kofta: 1 }, profile: { name: "منى", phone: "01012345678", address: "مدينتي، مجموعة 12" }, total: 15750 });
+const order = (requestId: string) => ({ requestId, cart: { kofta: 1 }, profile: { name: "منى", phone: "01012345678", area: "madinaty", address: "مدينتي، مجموعة 12" }, total: 15750 });
 
 test("signing in brings this device's orders, and a second device sees them", async () => {
   const { db, book } = await setup();
@@ -52,13 +52,13 @@ test("signing in brings this device's orders, and a second device sees them", as
 test("an account keeps its own details, checked first", async () => {
   const { db } = await setup();
   const people = accounts(db, auth, supabase);
-  const mona = { name: "منى", phone: "01012345678", address: "مدينتي، مجموعة 12" };
+  const mona = { name: "منى", phone: "01012345678", area: "madinaty", address: "مدينتي، مجموعة 12" };
   assert.equal(await people.profile("account:1"), undefined);
   assert.deepEqual(await people.saveProfile("account:1", mona), { ok: true });
   assert.deepEqual(await people.saveProfile("account:1", { ...mona, name: "منى علي", phone: "٠١٠ ١٢٣٤ ٥٦٧٨" }), { ok: true });
   assert.deepEqual(await people.profile("account:1"), { ...mona, name: "منى علي" });
   assert.equal(await people.profile("account:2"), undefined);
-  for (const bad of [null, {}, { ...mona, phone: "123" }]) assert.deepEqual(await people.saveProfile("account:1", bad), { error: "bad_request" });
+  for (const bad of [null, {}, { ...mona, phone: "123" }, { ...mona, area: "nowhere" }]) assert.deepEqual(await people.saveProfile("account:1", bad), { error: "bad_request" });
   assert.equal((await people.profile("account:1"))!.name, "منى علي");
 });
 test("a wrong code, a bad address and a busy or refusing Supabase open nothing", async () => {

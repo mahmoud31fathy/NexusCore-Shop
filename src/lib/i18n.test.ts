@@ -7,12 +7,12 @@ import { translator } from "./i18n.ts";
 
 test("every Arabic text on screen has English", () => {
   const missing: string[] = [];
-  for (const file of readdirSync("src", { recursive: true, encoding: "utf8" }).filter((f) => /\.tsx?$/.test(f) && !/en\.ts$|words\.ts$|engine\.ts$|list\.ts$|\.test\.ts$|manifest\.ts$|global-error\.tsx$/.test(f))) {
+  for (const file of readdirSync("src", { recursive: true, encoding: "utf8" }).filter((f) => /\.tsx?$/.test(f) && !/en\.ts$|words\.ts$|engine\.ts$|list\.ts$|search\.ts$|\.test\.ts$|manifest\.ts$|global-error\.tsx$/.test(f))) {
     const code = readFileSync(`src/${file}`, "utf8").replace(/^\s*\/\/.*$|\/\*.*?\*\//gm, "").replace(/`[^`]*`/g, "``");
     const loose = code.replace(/"([^"\n]*)"/g, (_, text) => (/[ء-ي]/.test(text) && text !== "العربية" && !en[text] && missing.push(text), '""'));
     if (/[ء-ي]/.test(loose)) missing.push(`${file}: Arabic outside t()`);
   }
-  for (const c of categories) for (const text of [`كل ${c.list}`, `باقي ${c.list}`]) if (!en[text]) missing.push(text);
+  for (const c of categories) for (const text of [`عرض ${c.list}`, `باقي ${c.list}`]) if (!en[text]) missing.push(text);
   assert.deepEqual(missing, []);
 });
 test("translations keep their blanks, and typed text passes through", () => {

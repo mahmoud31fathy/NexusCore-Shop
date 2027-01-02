@@ -1,10 +1,10 @@
-import { createHash, randomInt } from "node:crypto";
+import { createHash, randomBytes, randomInt } from "node:crypto";
 import type { Db } from "./db.ts";
 import { checkEmail } from "./profile.ts";
 import { lengths } from "./shop-form.ts";
 
-/** Who is asking about orders. A shop's people carry their shop, riders and admins none. */
-export type Worker = { role: "admin" | "rider"; name: string } | { role: "shop"; name: string; storeId: string; shop: string };
+/** Who is asking about orders. A shop's people carry their shop, riders and admins none. Only the owner has no `id`. */
+export type Worker = { role: "admin"; name: string; id?: string } | { role: "rider"; name: string; id: string } | { role: "shop"; name: string; storeId: string; shop: string; id?: string };
 type Made = { id: string; key: string } | { error: "bad_request" | "not_found" | "taken" };
 export type Member = { id: string; name: string; email: string | null; admin: boolean; storeId: string | null };
 
@@ -41,7 +41,30 @@ export const team = (db: Db) => ({
 
   /** With an `email` the key must be that person's, as when signing in. */
   async find(key: string, email?: string): Promise<Worker | undefined> {
-    const row = (await db.query("select w.name, w.admin, w.store_id, s.name as shop from workers w left join stores s on s.id = w.store_id where w.key = $1 and ($2::text is null or w.email = $2)", [hash(key), email ?? null])).rows[0];
-    return row && (row.store_id ? { role: "shop", name: row.name, storeId: row.store_id, shop: row.shop } : { role: row.admin ? "admin" : "rider", name: row.name });
+    const row = (await db.query("select w.id::text, w.name, w.admin, w.store_id, s.name as shop from workers w left join stores s on s.id = w.store_id where w.key = $1 and ($2::text is null or w.email = $2)", [hash(key), email ?? null])).rows[0];
+    return row && workerOf(row);
   },
+});
+const workerOf = ({ id, name, admin, store_id, shop }: { id: string; name: string; admin: boolean; store_id: string | null; shop: string }): Worker => (store_id ? { role: "shop", id, name, storeId: store_id, shop } : { role: admin ? "admin" : "rider", id, name });
+
+const sha = (text: string) => createHash("sha256").update(text).digest("base64url");
+/** Who is signed in on the work pages. The browser keeps a random token, never the password. A new password or owner's key ends its sessions. */
+export const staffSessions = (db: Db, ownerKey: string) => ({
+  /** For a worker, or without one for the owner. */
+  async start(worker?: Worker) {
+    const token = randomBytes(24).toString("base64url");
+    await db.query("delete from staff_sessions where created_at < now() - interval '30 days'");
+    if (worker) await db.query("insert into staff_sessions (token, worker_id, proof) select $1, id, key from workers where id = $2", [sha(token), worker.id]);
+    else await db.query("insert into staff_sessions (token, proof) values ($1, $2)", [sha(token), sha(`${token} ${ownerKey}`)]);
+    return token;
+  },
+  async find(token: string): Promise<Worker | undefined> {
+    const row = (await db.query(
+      `select t.proof, t.worker_id, w.id::text, w.key, w.name, w.admin, w.store_id, s.name as shop from staff_sessions t left join workers w on w.id = t.worker_id left join stores s on s.id = w.store_id
+       where t.token = $1 and t.created_at > now() - interval '30 days'`, [sha(token)])).rows[0];
+    if (!row) return;
+    if (row.worker_id === null) return row.proof === sha(`${token} ${ownerKey}`) ? { role: "admin", name: "" } : undefined;
+    return row.proof === row.key ? workerOf(row) : undefined;
+  },
+  end: (token: string) => db.query("delete from staff_sessions where token = $1", [sha(token)]),
 });

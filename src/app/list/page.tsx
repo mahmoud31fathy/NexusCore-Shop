@@ -13,7 +13,7 @@ import { pounds } from "@/lib/words";
 
 export default function ListPage() {
   const t = useT();
-  return <Suspense fallback={<TopBar title={t("اكتب لستتك")} />}><List /></Suspense>;
+  return <Suspense fallback={<TopBar title={t("اكتب قائمتك")} />}><List /></Suspense>;
 }
 
 function List() {
@@ -34,14 +34,14 @@ function List() {
   const label = (p: Product) => `${t(p.name)}، ${t(p.about)} · ${t(storeById(p.storeId)!.name)} · ${t("{0} ج.م", pounds(p.priceMinor))}`;
   return (
     <>
-      <TopBar title={t("اكتب لستتك")} />
+      <TopBar title={t("اكتب قائمتك")} />
       <main className="page">
-        <label className="field"><span>{t("عايز إيه النهارده؟")}</span><textarea rows={5} maxLength={1000} value={text} onChange={(e) => type(e.target.value)} placeholder={t("2 لبن، عيش بلدي، طماطم، قهوة تركي")} aria-describedby="list-help" autoFocus /></label>
-        <p className="soft" id="list-help">{t("اكتبها زي ما بتبعتها على واتساب، أو قولها بمايك الكيبورد. هندوّر في كل المحلات.")}</p>
-        <p className="sr" role="status">{rows.length ? t("لقينا {0} من {1}", rows.length - missing.length, rows.length) : ""}</p>
+        <label className="field"><span>{t("ماذا تحتاج اليوم؟")}</span><textarea rows={5} maxLength={1000} value={text} onChange={(e) => type(e.target.value)} placeholder={t("2 حليب، خبز بلدي، طماطم، قهوة تركية")} aria-describedby="list-help" autoFocus /></label>
+        <p className="soft" id="list-help">{t("اكتبها كما ترسلها عبر واتساب، أو أملِها بميكروفون لوحة المفاتيح. سنبحث في كل المتاجر.")}</p>
+        <p className="sr" role="status">{rows.length ? t("وجدنا {0} من {1}", rows.length - missing.length, rows.length) : ""}</p>
         {rows.length > missing.length && (
           <section className="panel">
-            <h2>{t("راجع اللي لقيناه")}</h2>
+            <h2>{t("راجع ما وجدناه")}</h2>
             <ul>
               {rows.map(({ text: line, qty, product, options }, i) => options.length > 0 && (
                 <li key={i} className="line found">
@@ -49,10 +49,10 @@ function List() {
                   <div className="grow">
                     <h3>{product ? t(product.name) : <s>{line}</s>} {product && <bdi>× {qty}</bdi>}</h3>
                     {product && <p className="soft">{t(product.about)} · {t(storeById(product.storeId)!.name)}</p>}
-                    <div className="swap"><span aria-hidden="true">{t("غيّره")}</span>
+                    <div className="swap"><span aria-hidden="true">{t("تغيير")}</span>
                       <select aria-label={t("اختيارات «{0}»", line)} value={product?.id ?? ""} onChange={(e) => setPicked({ ...picked, [line]: e.target.value })}>
                         {options.map((p) => <option key={p.id} value={p.id}>{label(p)}</option>)}
-                        <option value="">{t("مش عايزه")}</option>
+                        <option value="">{t("لا أريده")}</option>
                       </select>
                     </div>
                   </div>
@@ -64,14 +64,14 @@ function List() {
         )}
         {missing.length > 0 && (
           <section className="panel">
-            <h2>{t("ملقيناش دول")}</h2>
-            <ul>{missing.map((m, i) => <li key={i} className="line"><span className="grow">{m.text}</span><Link className="link" href={`/search?q=${encodeURIComponent(m.text)}`}>{t("دوّر بنفسك")}</Link></li>)}</ul>
+            <h2>{t("لم نجد هذه الأصناف")}</h2>
+            <ul>{missing.map((m, i) => <li key={i} className="line"><span className="grow">{m.text}</span><Link className="link" href={`/search?q=${encodeURIComponent(m.text)}`}>{t("ابحث بنفسك")}</Link></li>)}</ul>
           </section>
         )}
       </main>
       {chosen.length > 0 && (
         <footer className="bar">
-          <button className="btn wide" onClick={() => { addToCart(chosen.map(({ product, qty }) => [product.id, qty])); router.push("/cart"); }}><span>{t("ضيف الكل للباسكت")}</span><Money minor={chosen.reduce((sum, c) => sum + c.product.priceMinor * c.qty, 0)} /></button>
+          <button className="btn wide" onClick={() => { addToCart(chosen.map(({ product, qty }) => [product.id, qty])); router.push("/cart"); }}><span>{t("أضف الكل إلى السلة")}</span><Money minor={chosen.reduce((sum, c) => sum + c.product.priceMinor * c.qty, 0)} /></button>
         </footer>
       )}
     </>
