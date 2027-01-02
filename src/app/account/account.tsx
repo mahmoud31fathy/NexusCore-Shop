@@ -7,17 +7,15 @@ import { Icon } from "@/components/art";
 import { offline } from "@/components/auth";
 import { focusFirstError, ProfileFields, readProfile } from "@/components/profile-fields";
 import { PrefsButtons, useT } from "@/components/prefs";
-import { placeOf } from "@/components/ui";
-import { Ticket } from "@/components/ticket";
+import { Money, placeOf } from "@/components/ui";
 import { demo } from "@/lib/catalog";
 import type { Errors, Profile } from "@/lib/profile";
-import { saveProfile, useOrders, useApp, useReady } from "@/lib/state";
+import { saveProfile, useApp, useReady } from "@/lib/state";
 import { SignOut } from "./sign-out";
 
 /** `saved` is what the account keeps. Without an account the details stay on this device. */
 export function Account({ email, saved, canSignIn }: { email?: string; saved?: Profile; canSignIn: boolean }) {
-  const { profile } = useApp();
-  const { orders } = useOrders();
+  const { profile, walletMinor } = useApp();
   const t = useT();
   const ready = useReady();
   const router = useRouter();
@@ -47,14 +45,22 @@ export function Account({ email, saved, canSignIn }: { email?: string; saved?: P
     setEditing(false);
     setDone(true);
   }
-  if (!ready) return <main className="page"><header className="head"><h1>{t("حسابي")}</h1></header></main>;
+  if (!ready) return <main className="page"><header className="head purple"><h1>{t("حسابي")}</h1></header></main>;
   const { name, phone } = profile;
   return (
     <main className="page">
-      <header className="head intro">
+      <header className="head purple intro">
         <span className="round avatar face" aria-hidden="true">{name ? [...name][0].toUpperCase() : <Icon name="user" />}</span>
         <div className="grow"><h1>{name || t("حسابي")}</h1><p className="soft">{email ? <bdi>{email}</bdi> : t("دون حساب")}</p></div>
+        <PrefsButtons />
       </header>
+      {demo && <Link className="till purse" href="/wallet"><Icon name="wallet" size={28} /><span className="grow"><small>{t("المحفظة")}</small><Money minor={walletMinor} /></span><Icon name="forward" size={18} /></Link>}
+      <nav className="rows" aria-label={t("حسابي")}>
+        <Link href="/orders"><Icon name="receipt" /><b>{t("طلباتي")}</b><Icon name="forward" size={18} /></Link>
+        <a href="#details"><Icon name="pin" /><b>{t("العنوان")}</b><Icon name="forward" size={18} /></a>
+        <Link href="/favorites"><Icon name="heart" /><b>{t("المفضلة")}</b><Icon name="forward" size={18} /></Link>
+        <Link href="/offers"><Icon name="tag" /><b>{t("عروض")}</b><Icon name="forward" size={18} /></Link>
+      </nav>
       {canSignIn && !email && (
         <section className="panel">
           <p className="soft">{t("ستجد طلباتك وعنوانك على أي هاتف تستخدمه.")}</p>
@@ -81,18 +87,6 @@ export function Account({ email, saved, canSignIn }: { email?: string; saved?: P
           </form>
         )}
         <p role="status">{done && t("تم الحفظ.")}</p>
-      </section>
-      <section className="panel">
-        <h2>{t("آخر طلب")}</h2>
-        {orders?.[0] ? <Ticket order={orders[0]} /> : orders && <p className="soft">{t("لا توجد طلبات بعد")}</p>}
-        <nav className="menu" aria-label={t("طلباتك ورصيدك")}>
-          <Link href="/orders"><Icon name="receipt" />{t("كل طلباتي")}</Link>
-          {demo && <Link href="/wallet"><Icon name="wallet" />{t("المحفظة")}</Link>}
-        </nav>
-      </section>
-      <section className="panel">
-        <h2>{t("اللغة")}</h2>
-        <PrefsButtons />
       </section>
       {email && <SignOut />}
     </main>

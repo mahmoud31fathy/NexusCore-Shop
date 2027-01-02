@@ -1,5 +1,5 @@
 import { Logo } from "@/components/logo";
-import { ProductTile } from "@/components/ui";
+import { ProductTile, TopBar } from "@/components/ui";
 import { combos, discounted } from "@/lib/catalog";
 import { loadCatalog } from "@/lib/db";
 import { getT } from "@/lib/prefs-server";
@@ -11,8 +11,10 @@ export default async function Offers() {
   await loadCatalog();
   const deals = discounted();
   return (
+    <>
+    <TopBar title={t("عروض")} />
     <main className="page wide">
-      <header className="head"><h1>{t("عروض")}</h1><p className="soft">{t("خصومات من المتاجر، وعروض من متجرين في توصيلة واحدة.")}</p></header>
+      <p className="soft">{t("خصومات من المتاجر، وعروض من متجرين في توصيلة واحدة.")}</p>
       {deals.length > 0 && <section className="combo-section"><h2>{t("عروض كاتشي")}</h2><div className="row four">{deals.map((p) => <ProductTile key={p.id} product={p} />)}</div></section>}
       {combos.map((c) => (
         <section key={c.id} id={c.id} className="combo-section">
@@ -21,5 +23,6 @@ export default async function Offers() {
         </section>
       ))}
     </main>
+    </>
   );
 }

@@ -79,6 +79,8 @@ test("sessions end after a year, are stored hashed, and a guest cannot name an a
   assert.notEqual((await db.query("select token from sessions")).rows[0].token, made.session);
   await db.query("update sessions set created_at = now() - interval '366 days'");
   assert.equal(await people.find(made.session), undefined);
+  await people.confirm("mona@example.com", { code: "123456" }, secret);
+  assert.equal((await db.query("select 1 from sessions where created_at < now() - interval '1 year'")).rows.length, 0);
   assert.ok(isGuest(newToken()));
   assert.ok(!isGuest(`account:${id}`));
 });

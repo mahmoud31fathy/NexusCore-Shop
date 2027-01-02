@@ -3,7 +3,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { areaName, percentOff, type Product, type Store, storeById } from "@/lib/catalog";
-import { mostOf, setQty, useApp } from "@/lib/state";
+import { deliveryFor, mostOf, setQty, toggleFavorite, useApp } from "@/lib/state";
 import { clock, pounds } from "@/lib/words";
 import { Art, Icon } from "./art";
 import { Logo } from "./logo";
@@ -86,12 +86,12 @@ export function ProductRow({ product, from }: { product: Product; from?: string 
   const t = useT();
   return (
     <article className="product wide">
-      <div className="picture"><Off product={product} /><Art name={product.art} /><Stepper product={product} /></div>
+      <div className="picture"><Off product={product} /><Art name={product.art} /></div>
       <div>
         <h3>{t(product.name)}</h3>
         <p>{t(product.about)}</p>
         {from && <p>{t("من {0}", t(from))}</p>}
-        <Price product={product} />
+        <div className="between"><Price product={product} /><Stepper product={product} /></div>
       </div>
     </article>
   );
@@ -104,7 +104,19 @@ export function Rating({ value, count = 0 }: { value: number; /** How many custo
 
 export function StoreFacts({ store }: { store: Store }) {
   const t = useT();
-  return <p className="facts">{store.closed && <span className="shut">{t("مغلق الآن، يفتح {0}", clock(store.hours![0]))}</span>}<span><bdi>{t("{0} دقيقة", store.minutes.join("-"))}</bdi></span><Rating value={store.rating} count={store.ratings} /></p>;
+  const { area } = useApp().profile;
+  return <p className="facts">{store.closed && <span className="shut">{t("مغلق الآن، يفتح {0}", clock(store.hours![0]))}</span>}<span><bdi>{t("{0} دقيقة", store.minutes.join("-"))}</bdi></span><span>{t("توصيل")} <Money minor={deliveryFor([store.featured[0]], area)} /></span><Rating value={store.rating} count={store.ratings} /></p>;
+}
+
+/** Shops one under the other, each with what matters before entering it. */
+export function ShopList({ stores, onOpen }: { stores: Store[]; onOpen?: (name: string) => void }) {
+  const t = useT();
+  return <div className="shoplist">{stores.map((s) => <Link key={s.id} href={`/store/${s.id}`} onClick={() => onOpen?.(s.name)}><i className="stop"><Logo id={s.id} /></i><div><b>{t(s.name)}</b><p className="soft">{t(s.kind)}</p><StoreFacts store={s} /></div></Link>)}</div>;
+}
+
+export function Heart({ store }: { store: string }) {
+  const on = useApp().favorites.includes(store);
+  return <button className="heart" aria-pressed={on} aria-label={useT()("المفضلة")} onClick={() => toggleFavorite(store)}><Icon name="heart" /></button>;
 }
 
 export function Empty({ title, text, href = "/", action, main, children }: { title: string; text: string; /** The message is the page itself, with no top bar above it. */ main?: boolean; href?: string; action?: string; children?: ReactNode }) {

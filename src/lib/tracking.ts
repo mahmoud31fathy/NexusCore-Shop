@@ -14,6 +14,15 @@ export function riderPosition(statuses: StopStatus[]) {
   return done === stops ? stops - 0.5 : done - 1;
 }
 
+/** The point that lies this part (0 to 1) of the way along a road of straight pieces. */
+export function along(road: [number, number][], part: number): [number, number] {
+  const lengths = road.slice(1).map(([x, y], i) => Math.hypot(x - road[i][0], y - road[i][1]));
+  let left = Math.min(1, Math.max(0, part)) * lengths.reduce((sum, l) => sum + l, 0);
+  const i = lengths.findIndex((l, i) => left <= l || i === lengths.length - 1 || ((left -= l), false));
+  const [[x1, y1], [x2, y2]] = [road[i], road[i + 1]];
+  return [x1 + ((x2 - x1) * left) / lengths[i], y1 + ((y2 - y1) * left) / lengths[i]];
+}
+
 // The demo clock: with no ADMIN_KEY nobody can report progress, so orders move by themselves, faster than in real life.
 const ACCEPTED = 8;
 const FIRST_STOP = 18;

@@ -33,6 +33,8 @@ type State = {
   group: string | null;
   /** The last searches on this device, the newest first. */
   searched: string[];
+  /** Shops marked with a heart on this device, the newest first. */
+  favorites: string[];
   /** A shared basket as the server last sent it, and what went wrong since. Not saved on the device. */
   basket: SharedBasket | null;
   trouble: string | null;
@@ -56,6 +58,7 @@ const initial: State = {
   moves: [{ id: "welcome", at: 0, text: "رصيد تجريبي", minor: 12750 }],
   group: null,
   searched: [],
+  favorites: [],
   basket: null,
   trouble: null,
 };
@@ -155,8 +158,9 @@ export function setArea(area: string) {
 }
 export const saveProfile = (profile: Profile) => set({ profile });
 /** After signing out, the next person on this device sees no name, address, orders or searches. */
-export const forgetCustomer = () => set({ profile: initial.profile, orders: null, group: null, basket: null, searched: [] });
+export const forgetCustomer = () => set({ profile: initial.profile, orders: null, group: null, basket: null, searched: [], favorites: [] });
 export const rememberSearch = (text: string) => set({ searched: [text, ...get().searched.filter((s) => s !== text)].slice(0, 6) });
+export const toggleFavorite = (id: string) => set({ favorites: get().favorites.includes(id) ? get().favorites.filter((f) => f !== id) : [id, ...get().favorites] });
 export const forgetSearches = () => set({ searched: [] });
 
 /** Works on plain http too, where crypto.randomUUID is missing. */

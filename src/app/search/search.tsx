@@ -4,9 +4,8 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Art, Icon } from "@/components/art";
-import { Logo } from "@/components/logo";
 import { useT } from "@/components/prefs";
-import { ProductRow, StoreFacts, ToList, TopBar } from "@/components/ui";
+import { ProductRow, ShopList, ToList, TopBar } from "@/components/ui";
 import { categories, categoryById, products, storeById, stores, topRated } from "@/lib/catalog";
 import { dishes, find } from "@/lib/search";
 import { forgetSearches, rememberSearch, useApp, useReady } from "@/lib/state";
@@ -44,9 +43,6 @@ export function Search({ popular }: { popular: string[] }) {
     count(name);
   };
   const kinds = dishes.filter((d) => find(d.name, here, sectionName).products.length);
-  const shopList = (list: typeof stores, onOpen?: (name: string) => void) => (
-    <div className="shoplist">{list.map((s) => <Link key={s.id} href={`/store/${s.id}`} onClick={() => onOpen?.(s.name)}><i className="stop"><Logo id={s.id} /></i><div><b>{t(s.name)}</b><p className="soft">{t(s.kind)}</p><StoreFacts store={s} /></div></Link>)}</div>
-  );
   return (
     <>
       <TopBar title={t("بحث")} />
@@ -78,11 +74,12 @@ export function Search({ popular }: { popular: string[] }) {
                 <div className="tags words">{popular.map((name) => <button key={name} onClick={() => open(name)}><Icon name="search" size={16} />{t(name)}</button>)}</div>
               </section>
             )}
-            <section><h2>{t("أفضل المتاجر")}</h2>{shopList(topRated(shops).slice(0, 6))}</section>
+            <section><h2>{t("أفضل المتاجر")}</h2><ShopList stores={topRated(shops).slice(0, 6)} /></section>
             <ToList />
           </>
         )}
-        {found.stores.length > 0 && shopList(found.stores, picked)}
+        {results > 0 && <h2 className="sr">{t("نتائج البحث")}</h2>}
+        {found.stores.length > 0 && <ShopList stores={found.stores} onOpen={picked} />}
         {found.products.length > 0 && (
           <div className="list">
             {found.products.map((p) => (

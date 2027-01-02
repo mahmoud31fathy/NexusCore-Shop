@@ -3,8 +3,7 @@
 import Link from "next/link";
 import { type CSSProperties, useState } from "react";
 import { Again } from "@/components/again";
-import { Art, Icon } from "@/components/art";
-import { Basket } from "@/components/basket";
+import { Art, Icon, Scooter } from "@/components/art";
 import { Logo } from "@/components/logo";
 import { Bill } from "@/components/bill";
 import { useT } from "@/components/prefs";
@@ -14,7 +13,7 @@ import { productById } from "@/lib/catalog";
 import type { OrderLine } from "@/lib/orders";
 import { cancelOrder, useOrders } from "@/lib/state";
 import { minutesCount, pointsCount } from "@/lib/words";
-import { canCancel, collected, riderPosition, type StopStatus } from "@/lib/tracking";
+import { along, canCancel, collected, riderPosition, type StopStatus } from "@/lib/tracking";
 
 const artsOf = (lines: OrderLine[]) => lines.flatMap((l) => productById(l.productId)?.art ?? []);
 
@@ -26,6 +25,23 @@ const words: Record<StopStatus, string> = {
   delivered: "تم التوصيل",
 };
 
+const road: [number, number][] = [[44, 142], [132, 152], [182, 78], [262, 88], [344, 48]];
+/** shortcut: a drawing, not a real map. The shops and the rider stand in the right order on the way. Use a map service when riders share their location. */
+function RoadMap({ at, stops }: { at: number; stops: number }) {
+  const place = (stop: number) => along(road, (stop + 0.6) / (stops + 0.6));
+  const [x, y] = place(at);
+  return (
+    <svg className="map" viewBox="0 0 390 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <path className="park" d="M206 112l96 10-8 62-98-10zM20 20l84 8-6 50-82-6z" />
+      <path className="streets" d="M-10 96l410 24M-10 182l410-20M-10 8l410 30M76-10L58 210M160-10l-16 220M246-10l-22 220M330-10l-12 220" />
+      <path className="way" d={`M${road.join("L")}`} />
+      {Array.from({ length: stops }, (_, i) => place(i)).map(([x, y], i) => <g key={i} className="shop-pin" transform={`translate(${x} ${y})`}><path d="M0 0c-10-12-15-17-15-25a15 15 0 0 1 30 0c0 8-5 13-15 25z" /><circle cy="-25" r="5.500" /></g>)}
+      <g className="home-pin" transform="translate(344 48)"><circle r="20" /><path d="M-9 0l9-8 9 8M-6-2v9H6v-9" /></g>
+      <g className="on-way" style={{ transform: `translate(${x}px, ${y}px)` }}><circle r="17" /><svg x="-12" y="-8" width="24" height="15"><Scooter /></svg></g>
+    </svg>
+  );
+}
+
 function Trip({ stops, shops, lines, statuses, home }: { stops: string[]; shops: Record<string, string>; lines: OrderLine[]; statuses: StopStatus[]; home: string }) {
   const t = useT();
   const at = riderPosition(statuses);
@@ -33,7 +49,7 @@ function Trip({ stops, shops, lines, statuses, home }: { stops: string[]; shops:
   const top = `max(20px, ${((at + 0.5) / (stops.length + 1)) * 100}%)`;
   return (
     <section className="trip" aria-label={t("رحلة السلة")} style={{ "--at": top, "--first": `${50 / (stops.length + 1)}%` } as CSSProperties}>
-      <i className="rider"><Basket light fill={statuses.filter(collected).length / stops.length} /></i>
+      <i className="rider"><Scooter /></i>
       <ol>
         {stops.map((id, i) => {
           const status = statuses[i];
@@ -68,11 +84,12 @@ export function OrderView({ id }: { id: string }) {
     <>
       <TopBar title={t("الطلب {0}", order.id)} back="/orders" />
       <main className="page">
-        <div className="between">
+        {!cancelled && order.pricing.trips.map((stops) => <RoadMap key={stops.join()} at={riderPosition(stops.map((id) => order.stops[id]))} stops={stops.length} />)}
+        <div className="arrival">
+        {!cancelled && <i><Scooter /></i>}
         <div className="eta" role="status">
-          {cancelled ? <h2>{t("أُلغي الطلب")}</h2> : delivered ? <><h2>{t("وصلت السلة!")}</h2><p>{t("بالهناء والشفاء.")}</p>{order.points > 0 && <p>{t("ربحت {0} من هذا الطلب.", pointsCount(order.points, t.lang))}</p>}</> : <><p>{t("تصلك السلة خلال")}</p><h2>{minutesCount(order.minutes, t.lang)}</h2></>}
+          {cancelled ? <h2>{t("أُلغي الطلب")}</h2> : delivered ? <><h2>{t("وصلت السلة!")}</h2><p>{t("بالهناء والشفاء.")}</p>{order.points > 0 && <p>{t("ربحت {0} من هذا الطلب.", pointsCount(order.points, t.lang))}</p>}</> : order.minutes ? <><p>{t(inside.length === Object.keys(order.stops).length ? "طلبك في الطريق!" : canCancel(Object.values(order.stops)) ? "استلمنا طلبك" : "نجهّز طلبك")}</p><p>{t("تصلك السلة خلال")}</p><h2>{minutesCount(order.minutes, t.lang)}</h2></> : <><h2>{t("تأخر طلبك عن موعده")}</h2><p>{t("نعتذر عن التأخير. ما زال طلبك قيد التنفيذ، وتجد حالة كل متجر أدناه.")}</p></>}
         </div>
-        {!cancelled && <Basket fill={inside.length / order.pricing.subOrders.length} goods={artsOf(order.lines.filter((l) => inside.includes(l.storeId)))} />}
         </div>
         {delivered && <Rate order={order} />}
         {!cancelled && order.pricing.trips.map((stops) => <Trip key={stops.join()} stops={stops} shops={order.shops} lines={order.lines} statuses={stops.map((id) => order.stops[id])} home={placeOf(t, order.profile)} />)}

@@ -142,6 +142,12 @@ export function Art({ name, className }: { name: ArtName; className?: string }) 
 }
 
 const icons = {
+  fork: <><path d="M7 3v18M4 3v5a3 3 0 0 0 6 0V3" /><path d="M17 21V3c-3 2-4 5-4 10h4" /></>,
+  cart: <><path d="M3 4h2.500l2.500 11h10l2-8H6.500" /><circle cx="9.500" cy="19" r="1.300" /><circle cx="16.500" cy="19" r="1.300" /></>,
+  cup: <><path d="M5 9h12v6a5 5 0 0 1-5 5h-2a5 5 0 0 1-5-5z" /><path d="M17 11h1.500a2.500 2.500 0 0 1 0 5H17M9 3v3M13 3v3" /></>,
+  bread: <><path d="M7 20V12a4 4 0 0 1 1-7.500h8A4 4 0 0 1 17 12v8z" /><path d="M10.500 9.500v3M14 9.500v3" /></>,
+  health: <><rect x="4" y="4" width="16" height="16" rx="4" /><path d="M12 8.500v7M8.500 12h7" /></>,
+  heart: <path d="M12 20S4 15 4 9.300A4.300 4.300 0 0 1 12 7a4.300 4.300 0 0 1 8 2.300C20 15 12 20 12 20z" />,
   pin: <><path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z" /><circle cx="12" cy="10" r="2" /></>,
   search: <><circle cx="11" cy="11" r="6.5" /><path d="M20 20l-4-4" /></>,
   home: <><path d="M4 11l8-7 8 7v9H4z" /><path d="M10 20v-6h4v6" /></>,
@@ -167,4 +173,18 @@ const icons = {
 };
 export function Icon({ name, size = 22, weight = 2 }: { name: keyof typeof icons; size?: number; weight?: number }) {
   return <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={weight} strokeLinecap="round" strokeLinejoin="round">{icons[name]}</svg>;
+}
+
+/** The green scooter of the company picture. It rides to the right. */
+export function Scooter({ className = "scooter" }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 64 40" aria-hidden="true" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
+      <path strokeWidth="2.500" d="M1 16h7M3 23h6M0 30h10" />
+      <circle cx="23" cy="33" r="4.500" strokeWidth="3.500" /><circle cx="55" cy="33" r="4.500" strokeWidth="3.500" />
+      <rect x="13" y="3" width="14" height="12" rx="2.500" fill="currentColor" stroke="none" />
+      <path fill="currentColor" strokeWidth="2" d="M14 28c0-6 4-9 10-9h13l2 9z" />
+      <path strokeWidth="3.500" d="M31 15h6M37 28h9l4-18M44 8h7M50 11l5 20" />
+      <path strokeWidth="3" d="M49 25c6-2 10 0 12 5" />
+    </svg>
+  );
 }

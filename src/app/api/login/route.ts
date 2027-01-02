@@ -6,6 +6,8 @@ import { team } from "@/lib/team";
 
 /** Body: { email, password } of someone who works here. The answer says which page is theirs. */
 export async function POST(request: Request) {
+  // Other sites cannot send this type, so they cannot sign someone in here to a login of their own.
+  if (!request.headers.get("content-type")?.startsWith("application/json")) return answer({ error: "bad_request" });
   const { email: typed, password } = Object(await request.json().catch(() => null)) as { email?: unknown; password?: unknown };
   const email = checkEmail(typed);
   if ((await tooMany("login", 20, 15)) || (email && (await tooMany("login", 20, 15, email)))) return answer({ error: "too_many" });

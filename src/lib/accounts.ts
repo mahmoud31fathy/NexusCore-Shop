@@ -28,6 +28,7 @@ export function accounts(db: Db, auth: Auth, send: typeof fetch = fetch) {
     const customer = `account:${id}`;
     const session = newToken();
     await db.transaction(async (query) => {
+      await query("delete from sessions where created_at < now() - interval '1 year'");
       if (signOutOthers) await query("delete from sessions where customer = $1", [customer]);
       await query("insert into sessions (token, customer, email) values ($1, $2, $3)", [hash(session), customer, email]);
       if (guest && isGuest(guest)) await query("update orders set customer = $2 where customer = $1", [guest, customer]);

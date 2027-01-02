@@ -13,6 +13,7 @@ export type Pricing = {
 };
 
 const rules = { base: 3000, includedMeters: 5000, perKm: 500, extraPickup: 1000, serviceBp: 200, maxPickups: 3, maxSpreadMeters: 3000 };
+export const servicePercent = rules.serviceBp / 100;
 const promos: Record<string, number> = { اهلا: 2000, ahlan: 2000 };
 
 /** Arabic text compared the way people type it: no marks, and one form of alef, yaa and taa marbuta. */

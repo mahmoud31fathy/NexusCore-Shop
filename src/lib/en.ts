@@ -10,6 +10,9 @@ export const en: Record<string, string> = {
   "رجوع": "Back", "أضف {0}": "Add {0}", "كمية {0}": "Quantity of {0}", "زيادة": "Add one", "تقليل": "Remove one", "ج.م": "EGP", "{0} دقيقة": "{0} min", "تقييم": "Rating",
   "العودة إلى الرئيسية": "Go to home", "السلة": "Basket", "السلة، {0}": "Basket, {0}", "{0} صنف": "{0} items",
   "اللغة": "Language",
+  "المفضلة": "Favorites", "لا توجد متاجر مفضلة بعد": "No favorite shops yet", "اضغط على القلب في صفحة أي متجر لتجده هنا.": "Press the heart on a shop's page to find it here.",
+  "عرض خاص": "Special offer", "اطلب • تتبّع • استمتع": "Order • Track • Enjoy",
+  "طلبك في الطريق!": "Your order is on the way!", "استلمنا طلبك": "We got your order", "نجهّز طلبك": "We are preparing your order",
   "هذه الصفحة غير موجودة": "This page does not exist", "قد يكون الرابط قديمًا أو به خطأ.": "The link may be old or have a mistake.",
 
   // Home
@@ -32,7 +35,7 @@ export const en: Record<string, string> = {
   "السلة فارغة": "Your basket is empty", "أضف من أي متجر، أو من عدة متاجر، ويصلك كل شيء دفعة واحدة.": "Add from any shop, or from several. It all arrives together.", "اختر شيئًا من المتاجر أولًا.": "Choose something from the shops first.",
   "أضف المزيد": "Add more", "نصيبه من التوصيل": "Its share of delivery", "منزلك": "Your home", "الرمز «{0}» مُفعّل": "Code “{0}” is on", "إزالة": "Remove", "رمز الخصم": "Discount code", "أهلًا": "ahlan", "تطبيق": "Apply", "هذا الرمز غير صحيح.": "This code is not valid.",
   "المتابعة إلى العنوان والدفع": "Continue to payment", "العنوان والدفع": "Address and payment", "لمن وإلى أين نوصّل الطلب؟": "Who and where to?", "الدفع نقدًا عند الاستلام": "Pay cash on delivery", "استخدم رصيد المحفظة": "Use wallet balance", "أرسل الطلب": "Send my basket",
-  "المنتجات": "Items", "التوصيل ({0})": "Delivery ({0})", "رسوم الخدمة": "Service fee", "الخصم": "Discount", "من المحفظة": "From wallet", "المطلوب نقدًا": "Cash to pay", "الإجمالي": "Total",
+  "المنتجات": "Items", "التوصيل ({0})": "Delivery ({0})", "رسوم الخدمة ({0}% من المنتجات)": "Service fee ({0}% of items)", "تأخر طلبك عن موعده": "Your order is running late", "نعتذر عن التأخير. ما زال طلبك قيد التنفيذ، وتجد حالة كل متجر أدناه.": "Sorry for the delay. Your order is still in progress, and each shop's status is below.", "طلبك السابق": "Your last order", "الخصم": "Discount", "من المحفظة": "From wallet", "المطلوب نقدًا": "Cash to pay", "الإجمالي": "Total",
   "الاسم": "Name", "رقم الهاتف المحمول": "Mobile number", "العنوان": "Address", "اكتب اسمك ليعرفك المندوب.": "Write your name so the rider can call you by it.", "اكتب رقم هاتف مصريًا من 11 رقمًا، مثل 01012345678.": "Write an 11-digit Egyptian mobile number, like 01012345678.", "اكتب المنطقة والشارع ورقم العمارة.": "Write the area, street and building number.",
 
   // Orders and tracking
@@ -82,7 +85,7 @@ export const en: Record<string, string> = {
   "رصيد تجريبي": "Sample balance", "دفع من المحفظة للطلب {0}": "Paid from wallet for order {0}", "استرداد الطلب {0}": "Refund for order {0}", "نقاط الطلب {0}": "Points from order {0}", "تحويل {0} نقطة": "{0} points turned into balance",
 
   // Sections
-  "المطاعم": "Restaurants", "السوبرماركت": "Supermarkets", "المقاهي": "Cafés", "المخابز": "Bakeries", "الصيدليات": "Pharmacies",
+  "المطاعم": "Restaurants", "السوبرماركت": "Supermarket", "المقاهي": "Cafés", "المخابز": "Bakeries", "الصيدليات": "Pharmacies",
   "مشويات وكشري وبيتزا": "Grills, koshary and pizza", "خضراوات وبقالة": "Vegetables and groceries", "قهوة وعصائر": "Coffee and juices", "خبز وحلويات": "Bread and sweets", "صحة وعناية": "Health and care",
 
   // Shops

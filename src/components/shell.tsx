@@ -14,9 +14,9 @@ import { Wordmark } from "./wordmark";
 
 const tabs = [
   { href: "/", label: "الرئيسية", icon: "home" },
-  { href: "/offers", label: "عروض", icon: "tag" },
-  { href: "/cart", label: "السلة المجمّعة", icon: "bag" },
-  { href: "/search", label: "استكشف", icon: "search" },
+  { href: "/orders", label: "طلباتي", icon: "receipt" },
+  { href: "/cart", label: "السلة", icon: "cart" },
+  { href: "/favorites", label: "المفضلة", icon: "heart" },
   { href: "/account", label: "حسابي", icon: "user" },
 ] as const;
 
@@ -32,12 +32,13 @@ export function Nav() {
       <nav aria-label={t("التنقل")}>
         {tabs.map((tab) => (
           <Link key={tab.href} href={tab.href} aria-current={path === tab.href ? "page" : undefined}>
-            <Icon name={tab.icon} />
+            {tab.href === "/cart" ? <i className="nav-cart"><Icon name="cart" size={24} /></i> : <Icon name={tab.icon} />}
             {tab.href === "/cart" && count > 0 && <b className="badge"><span aria-hidden="true">{count}</span><span className="sr">{t("{0} صنف", count)}</span></b>}
             {t(tab.label)}
           </Link>
         ))}
       </nav>
+      <Link className="round seek" href="/search" aria-label={t("بحث")}><Icon name="search" /></Link>
       <PrefsButtons />
     </div>
   );
@@ -49,7 +50,7 @@ export function TripBar() {
   const t = useT();
   const app = useApp();
   const cart = priceCart(app);
-  const here = path === "/" || path === "/offers" || path === "/search" || path.startsWith("/category/") || path.startsWith("/store/");
+  const here = path === "/" || path === "/offers" || path === "/search" || path === "/favorites" || path.startsWith("/category/") || path.startsWith("/store/");
   const { basket } = useShared(here ? app.group : null);
   // The host may order while you are still looking around.
   const shared = basket ?? (app.basket?.order ? app.basket : null);

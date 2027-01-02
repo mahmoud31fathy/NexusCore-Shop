@@ -26,7 +26,7 @@ export type ServerOrder = {
   /** The customer's rating of each shop, 1 to 5, null until given. */
   stars: Record<string, number | null>;
   ifMissing: IfMissing;
-  /** Minutes until it arrives. */
+  /** Minutes until it arrives, 0 once it is late. */
   minutes: number;
   code: string;
   demo: boolean;
@@ -113,7 +113,7 @@ export function orderBook(db: Db, demo: boolean, clock = Date.now) {
     return {
       id: String(row.id), placedAt, status: row.status, pricing: row.pricing, code: row.code, demo, basket: row.basket ?? undefined, stops: row.stops, shops: row.shops, lines: row.lines, stars: row.stars, ifMissing: row.if_missing, rider: row.rider_name ?? undefined,
       profile: { name: row.name, phone: row.phone, area: row.area_id ?? "", address: row.address },
-      minutes: Math.max(1, Math.ceil(demo ? (1 - elapsed / demoSeconds(row.pricing.trips)) * row.longest : row.longest - elapsed / 60)),
+      minutes: Math.max(demo ? 1 : 0, Math.ceil(demo ? (1 - elapsed / demoSeconds(row.pricing.trips)) * row.longest : row.longest - elapsed / 60)),
     };
   }
   /** Adds who did what, for admins. */

@@ -313,3 +313,12 @@ test("analytics count the orders placed in the period, by Cairo's days and hours
   const month = await book.analytics(30);
   assert.deepEqual([month.daily.length, month.delivered, month.hours[23], month.products[0].sold], [30, 2, 1, 4]);
 });
+
+test("a late order says so instead of promising one more minute", async () => {
+  const { book, time } = await setup();
+  const order = placed(await book.place("a", body));
+  time.now += (order.minutes - 1) * 60000;
+  assert.equal((await book.list("a"))[0].minutes, 1);
+  time.now += 60000;
+  assert.equal((await book.list("a"))[0].minutes, 0);
+});
